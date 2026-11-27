@@ -849,3 +849,5 @@ button.fstep__btn:hover .fstep__l { color: var(--c-teal-700); text-decoration: u
 .skipcard__reason dd { margin: 0; font-weight: 600; color: var(--c-text-1); }
 .skipcard__actions { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: var(--s-2); margin-top: var(--s-2); }
 @container shell (min-width: 840px) { .flow--video > .skipcard { grid-column: 1 / -1; } }
+
+.msg { scroll-margin-top: var(--s-3); }
