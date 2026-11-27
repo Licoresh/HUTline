@@ -867,3 +867,13 @@ button.fstep__btn:hover .fstep__l { color: var(--c-teal-700); text-decoration: u
 .vpanel__stop { flex: none; margin-left: auto; }
 .vdraft__tag + .vpanel__x, .vpanel__stop + .vpanel__x { margin-left: var(--s-1); }
 @container shell (max-width: 420px) { .vdraft__ic { display: none; } }
+
+/* Cards over the call, stacked like the pages of a book: the cards behind peek out above as stair-stepped tabs */
+.vstack { position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; max-height: 58%; margin-top: calc(var(--n, 1) * 6px); display: flex; flex-direction: column; justify-content: flex-end; padding-top: calc((var(--n, 1) - 1) * 40px); }
+.vcard { position: relative; border: 1px solid var(--c-line-strong); border-radius: var(--r-l); background: var(--glass-strong, var(--glass)); backdrop-filter: blur(14px); box-shadow: var(--e-2); display: flex; flex-direction: column; min-height: 0; }
+.vcard:not(.vcard--front) { position: absolute; left: calc(var(--d) * 10px); right: calc(var(--d) * 10px); top: calc((var(--n, 1) - 1 - var(--d)) * 40px); height: 56px; overflow: hidden; opacity: calc(1 - var(--d) * 0.12); cursor: pointer; transition: transform 160ms ease, opacity 160ms ease; }
+.vcard:not(.vcard--front):hover { transform: translateY(-2px); }
+.vcard--front { z-index: 20 !important; max-height: 100%; }
+.vcard__head { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4); min-width: 0; flex: none; }
+.vcard__head .h-comp { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vcard__body { overflow-y: auto; min-height: 0; padding: 0 var(--s-4) var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); }

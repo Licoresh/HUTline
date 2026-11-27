@@ -36,26 +36,24 @@ interface Props {
   /** A notice or open report already covers this draft. */
   dup?: { title: string; text: string } | null
   onDup?: () => void
-  /** Closes the report draft panel (the draft itself is kept). */
-  onCloseDraft?: () => void
-  /** Notices, schedules and other cards HUTTIE refers to ("check this"); shown over the call until closed. */
-  showcase?: ReactNode
-  onCloseShowcase?: () => void
+  /** Cards over the call, back to front: 'draft' and ids of showcases. The last one is in front; tap a tab to bring it forward. */
+  stack?: string[]
+  showcases?: Record<string, { title: string; node: ReactNode }>
+  onFront?: (id: string) => void
+  onClosePanel?: (id: string) => void
 }
 
-/** Report draft shown over the voice screen so it can be finished by hand while the conversation continues. */
-function DraftPanel({ draft, locating, dup, onDup, onDescription, onUseLocation, onMap, onRecord, onReview, onCloseDraft, onStop, speaking }: Pick<Props, 'draft' | 'locating' | 'dup' | 'onDup' | 'onDescription' | 'onUseLocation' | 'onMap' | 'onRecord' | 'onReview' | 'onCloseDraft'> & { onStop: () => void; speaking: boolean }) {
-  if (!draft) return null
+/** The report draft shown in a card over the voice screen so it can be finished by hand while the conversation continues. */
+function DraftBody({ draft, locating, dup, onDup, onDescription, onUseLocation, onMap, onRecord, onReview }: Pick<Props, 'locating' | 'dup' | 'onDup' | 'onDescription' | 'onUseLocation' | 'onMap' | 'onRecord' | 'onReview'> & { draft: ReportDraft }) {
   const loc = draft.location
   const hasVideo = !!draft.evidence
   const ready = !!(draft.category && draft.description.trim() && loc)
   return (
-    <section className="vdraft" aria-label="Report draft">
-      <header className="vdraft__head"><span className="vdraft__ic"><Icon name="clipboard" size={18} /></span><h2 className="h-comp">Report draft</h2><span className="vdraft__tag">Not submitted</span>{speaking && <button className="vpanel__stop" onClick={onStop}>Stop</button>}<button className="vpanel__x" onClick={onCloseDraft} aria-label="Close report draft"><Icon name="close" size={18} /></button></header>
+    <>
       <div className="vdraft__rows">
         <div className="vdraft__row"><span className="vdraft__k">Problem</span><span className="vdraft__v">{draft.category ? catLabel(draft.category) : 'Not chosen yet'}</span></div>
         <label className="vdraft__row vdraft__row--col"><span className="vdraft__k">Details</span>
-          <textarea className="vdraft__text" rows={2} value={draft.description} onChange={(e) => onDescription?.(e.target.value.slice(0, 280))} aria-label="Describe the problem" />
+          <textarea className="vdraft__text" rows={2} value={draft.description} placeholder="Type the details yourself" onChange={(e) => onDescription?.(e.target.value.slice(0, 280))} aria-label="Describe the problem" />
         </label>
         <div className="vdraft__row"><span className="vdraft__k">Location</span>
           <span className="vdraft__v" data-ok={!!loc}>{loc ? <><Icon name="checkCircle" size={16} />{loc.barangayName}, inside Iligan City{loc.method === 'gps' && loc.gpsAccuracyM ? ` · GPS ±${loc.gpsAccuracyM} m` : ''}</> : locating ? 'Finding you…' : draft.suggestedBarangay ? 'Not confirmed yet' : 'Not set'}</span>
@@ -74,12 +72,12 @@ function DraftPanel({ draft, locating, dup, onDup, onDescription, onUseLocation,
         <SecondaryButton small icon="video" onClick={onRecord}>Record video</SecondaryButton>
       </div>
       <PrimaryButton block icon="next" onClick={onReview} disabled={!ready || !!dup}>{dup ? 'Already reported' : ready ? 'Review and submit' : 'Set the location to continue'}</PrimaryButton>
-    </section>
+    </>
   )
 }
 
 /** Full-screen spoken conversation, separate from the text chat. The text of the exchange also lands in the chat thread. */
-export function VoiceMode({ state, interim, question, answer, error, lang, speechOut, engine, level, mouth, needsServer, draft, locating, dup, onDup, onMute, onInterrupt, onClose, onDescription, onUseLocation, onMap, onRecord, onReview, onCloseDraft, showcase, onCloseShowcase }: Props) {
+export function VoiceMode({ state, interim, question, answer, error, lang, speechOut, engine, level, mouth, needsServer, draft, locating, dup, onDup, onMute, onInterrupt, onClose, onDescription, onUseLocation, onMap, onRecord, onReview, stack = [], showcases = {}, onFront, onClosePanel }: Props) {
   const { overlay } = useLayout()
   if (!overlay) return null
   const status = state === 'listening' ? 'Listening…'
@@ -93,7 +91,7 @@ export function VoiceMode({ state, interim, question, answer, error, lang, speec
     : state === 'speaking' ? (answer ?? '')
     : hint
   return createPortal(
-    <div className={`vmode${draft || showcase ? ' vmode--draft' : ''}`} data-state={state} data-engine={engine} style={{ ['--lvl' as string]: level.toFixed(2) }} role="dialog" aria-modal="true" aria-label="Voice conversation with HUTTIE">
+    <div className={`vmode${stack.length ? ' vmode--draft' : ''}`} data-state={state} data-engine={engine} style={{ ['--lvl' as string]: level.toFixed(2) }} role="dialog" aria-modal="true" aria-label="Voice conversation with HUTTIE">
       <header className="vmode__top">
         <span className="vmode__badge"><Icon name="wave" size={16} />Voice · {LANG_LABEL[lang]}{engine === 'local' ? ' · Bisaya & Tagalog' : ''}</span>
         <button className="vmode__x" onClick={onClose} aria-label="End voice conversation"><Icon name="close" size={22} /></button>
@@ -116,12 +114,27 @@ export function VoiceMode({ state, interim, question, answer, error, lang, speec
         {!speechOut && !error && <p className="vmode__note">This browser can’t speak answers aloud, so replies appear here and in the chat.</p>}
       </div>
 
-      <DraftPanel draft={draft} locating={locating} dup={dup} onDup={onDup} onDescription={onDescription} onUseLocation={onUseLocation} onMap={onMap} onRecord={onRecord} onReview={onReview} onCloseDraft={onCloseDraft} onStop={onInterrupt} speaking={state === 'speaking'} />
-      {!draft && showcase && (
-        <section className="vdraft vshow" aria-label="On screen">
-          <header className="vdraft__head"><span className="vdraft__ic"><Icon name="info" size={18} /></span><h2 className="h-comp">On screen</h2>{state === 'speaking' && <button className="vpanel__stop" onClick={onInterrupt}>Stop</button>}<button className="vpanel__x" onClick={onCloseShowcase} aria-label="Close"><Icon name="close" size={18} /></button></header>
-          <div className="vshow__body">{showcase}</div>
-        </section>
+      {stack.length > 0 && (
+        <div className="vstack" style={{ ['--n' as string]: stack.length }} role="group" aria-label="Open cards">
+          {stack.map((id, i) => {
+            const depth = stack.length - 1 - i // 0 = in front
+            const isDraft = id === 'draft'
+            const card = isDraft ? { title: 'Report draft', node: null } : showcases[id]
+            if (!card || (isDraft && !draft)) return null
+            return (
+              <section key={id} className={`vcard${depth === 0 ? ' vcard--front' : ''}`} style={{ ['--d' as string]: depth, zIndex: 10 - depth }} aria-label={card.title}>
+                <header className="vcard__head" onClick={depth ? () => onFront?.(id) : undefined} role={depth ? 'button' : undefined} tabIndex={depth ? 0 : undefined} onKeyDown={depth ? (e) => { if (e.key === 'Enter' || e.key === ' ') onFront?.(id) } : undefined} aria-label={depth ? `Bring ${card.title} to the front` : undefined}>
+                  <span className="vdraft__ic"><Icon name={isDraft ? 'clipboard' : 'info'} size={18} /></span>
+                  <h2 className="h-comp">{card.title}</h2>
+                  {isDraft && <span className="vdraft__tag">Not submitted</span>}
+                  {depth === 0 && state === 'speaking' && <button className="vpanel__stop" onClick={onInterrupt}>Stop</button>}
+                  <button className="vpanel__x" onClick={(e) => { e.stopPropagation(); onClosePanel?.(id) }} aria-label={`Close ${card.title}`}><Icon name="close" size={18} /></button>
+                </header>
+                {depth === 0 && <div className="vcard__body">{isDraft && draft ? <DraftBody draft={draft} locating={locating} dup={dup} onDup={onDup} onDescription={onDescription} onUseLocation={onUseLocation} onMap={onMap} onRecord={onRecord} onReview={onReview} /> : card.node}</div>}
+              </section>
+            )
+          })}
+        </div>
       )}
 
       <footer className="vmode__ctrl">

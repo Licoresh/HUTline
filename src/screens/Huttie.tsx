@@ -33,9 +33,13 @@ export function Huttie() {
   useEffect(() => { alive.current = true; return () => { alive.current = false; window.clearTimeout(sleepTimer.current); resetChat() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const draftActive = !!(s.draft.category || s.draft.description || s.draft.from === 'chat')
-  const [draftOpen, setDraftOpen] = useState(false)
-  const [showcaseId, setShowcaseId] = useState<string>() // last reply whose cards are shown over the call; cleared when closed
-  const env = () => ({ draft: s.draft, panel: draftOpen && draftActive ? ('draft' as const) : showcaseId ? ('show' as const) : undefined, draftActive, lang: s.lang, areaPsgc: s.areaPsgc, signedIn: s.user === 'resident', reports: visibleReports, now: Date.now() })
+  // Cards shown over the call, back to front: 'draft' and the ids of replies with notices or schedules. The last one is in front.
+  const [stack, setStack] = useState<string[]>([])
+  const openPanel = (id: string) => setStack((p) => [...p.filter((x) => x !== id), id].slice(-4))
+  const closePanel = (id: string) => setStack((p) => p.filter((x) => x !== id))
+  const draftOpen = stack.includes('draft')
+  const showcaseId = stack.filter((x) => x !== 'draft').pop()
+  const env = () => ({ draft: s.draft, panel: stack[stack.length - 1] === 'draft' && draftActive ? ('draft' as const) : stack.length ? ('show' as const) : undefined, draftActive, lang: s.lang, areaPsgc: s.areaPsgc, signedIn: s.user === 'resident', reports: visibleReports, now: Date.now() })
   const ctx = () => ({ ...env(), lastTopic: conv.current.lastTopic, lastPsgc: conv.current.lastPsgc, memory: conv.current.memory })
   const remember = (v: string) => { conv.current = { ...conv.current, memory: { ...conv.current.memory, voice: v } } }
   const greeting = useMemo<ChatMessageData>(() => ({ id: 'hello', role: 'hut', text: respond('hello', ctx()).text, at: new Date().toISOString() }), [s.lang]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -71,9 +75,10 @@ export function Huttie() {
     },
   })
   voiceRef.current = voice
-  const openVoice = () => { setVoiceOpen(true); if (draftActive) setDraftOpen(true); void voice.startLive() } // a saved draft shows over the call straight away
-  const closeVoice = () => { voice.endLive(); setVoiceOpen(false); setDraftOpen(false) }
-  const showcaseMsg = showcaseId ? s.chat.find((m) => m.id === showcaseId) : undefined
+  const openVoice = () => { setVoiceOpen(true); if (draftActive) openPanel('draft'); void voice.startLive() } // a saved draft shows over the call straight away
+  const closeVoice = () => { voice.endLive(); setVoiceOpen(false); setStack([]) }
+  const panelTitle = (m: ChatMessageData) => { const c = m.cards?.find((x) => x.type !== 'draft')?.type; return c === 'notice' ? 'Notices' : c === 'ration' ? 'Water trucks' : c === 'supply' ? 'Supply schedule' : c === 'status' ? 'Water status' : c === 'report' ? 'Report' : 'On screen' }
+  const showcases = Object.fromEntries(stack.filter((id) => id !== 'draft').flatMap((id) => { const m = s.chat.find((x) => x.id === id); return m ? [[id, { title: panelTitle(m), node: <ContextualChatResponse m={m} onAction={(a) => { if (a.id.startsWith('open-')) closeVoice(); act(a) }} /> }]] : [] }))
   const dupNow = s.draft.location ? checkDuplicate() : null
   const dupInfo = dupNow ? { title: dupNow.kind === 'notice' ? 'Already announced' : dupNow.kind === 'mine' ? 'You already reported this' : 'A neighbour already reported this', text: dupNow.kind === 'notice' ? dupNow.notice.title[s.lang] : dupNow.kind === 'mine' ? `${dupNow.report.ref} is still open.` : 'A similar report nearby is still open.' } : null
   const lastHut = [...s.chat].reverse().find((m) => m.role === 'hut')
@@ -125,15 +130,15 @@ export function Huttie() {
       // a new "report this" request starts a fresh draft, unless it continues the same problem the person was already filling in
       const continuing = !!(d.location || d.evidence) && !!d.category && d.category === r.draft?.category
       if (r.draft && !continuing) { setDraft(null); setDraft(r.draft) }
-      if (r.draft) setDraftOpen(true)
-      if (r.draftPatch) { setDraft(r.draftPatch); setDraftOpen(true) }
+      if (r.draft) openPanel('draft')
+      if (r.draftPatch) { setDraft(r.draftPatch); openPanel('draft') }
       setBusy(false)
       sleepTimer.current = window.setTimeout(() => setAwake(false), 9000)
 
       // things the app does for the person
       if (r.command === 'stop') return
-      if (r.command === 'close-panel') { setDraftOpen(false); setShowcaseId(undefined); say(r.text, lang, spoken, r.voice); return }
-      if (r.command === 'show-draft') { setDraftOpen(true); setShowcaseId(undefined); say(r.text, lang, spoken, r.voice); return }
+      if (r.command === 'close-panel') { setStack((p) => p.slice(0, -1)); say(r.text, lang, spoken, r.voice); return }
+      if (r.command === 'show-draft') { openPanel('draft'); say(r.text, lang, spoken, r.voice); return }
       if (r.command === 'open-map') {
         say(r.text, lang, spoken, r.voice)
         window.setTimeout(() => { closeVoice(); push({ name: 'locate' }) }, spoken ? 4500 : 600)
@@ -149,7 +154,7 @@ export function Huttie() {
       const full = r.voice ?? r.text
       const replyId = uid()
       addChat([{ id: replyId, role: 'hut', text: r.text, cards: r.cards, actions: r.actions, sources: r.sources, followUps: r.followUps, understood: r.understood, at: new Date().toISOString() }])
-      setShowcaseId(r.cards?.some((c) => c.type !== 'draft') && !r.draft ? replyId : undefined)
+      if (r.cards?.some((c) => c.type !== 'draft') && !r.draft) openPanel(replyId)
       remember(full)
       if (spoken) voice.speak(full, lang)
     }, 550)
@@ -191,7 +196,7 @@ export function Huttie() {
           </div>
           <div className="header__actions">
             {voice.supportedIn && <IconButton label={voice.wakeArmed ? 'Turn off Hey HUTTIE' : 'Turn on Hey HUTTIE'} icon={voice.wakeArmed ? 'mic' : 'micOff'} className={voice.wakeArmed ? 'iconbtn--on' : ''} aria-pressed={voice.wakeArmed} onClick={() => voice.armWake(!voice.wakeArmed)} />}
-            <IconButton label="Start a new chat" icon="refresh" onClick={() => { conv.current = EMPTY_CONV; setDraftOpen(false); resetChat() }} />
+            <IconButton label="Start a new chat" icon="refresh" onClick={() => { conv.current = EMPTY_CONV; setStack([]); resetChat() }} />
           </div>
         </header>
       }
@@ -214,10 +219,8 @@ export function Huttie() {
           state={voice.state} interim={voice.interim} question={lastYou?.text} answer={lastHut?.text} error={voice.error}
           lang={s.lang} speechOut={voice.supportedOut} engine={voice.engine} level={voice.level} mouth={voice.mouth}
           needsServer={!server.tts.length && (s.lang !== 'en' || replyLang !== 'en')}
-          draft={draftOpen && draftActive ? s.draft : null} locating={locating}
-          onCloseDraft={() => setDraftOpen(false)}
-          showcase={showcaseMsg ? <ContextualChatResponse m={showcaseMsg} onAction={(a) => { if (a.id.startsWith('open-')) closeVoice(); act(a) }} /> : undefined}
-          onCloseShowcase={() => setShowcaseId(undefined)}
+          draft={draftActive ? s.draft : null} locating={locating}
+          stack={stack.filter((id) => id !== 'draft' || draftActive)} showcases={showcases} onFront={openPanel} onClosePanel={closePanel}
           dup={dupInfo} onDup={() => { closeVoice(); push({ name: 'report', step: 'duplicate' }) }}
           onMute={voice.toggleMute} onInterrupt={voice.interrupt} onClose={closeVoice}
           onDescription={(text) => setDraft({ description: text })}
