@@ -179,3 +179,14 @@ describe('HUTTIE knows the open draft', () => {
     expect(voice(talk(['read my draft'], { draftActive: false, draft: undefined }).out[0])).toMatch(/no draft yet/)
   })
 })
+
+describe('opening a draft never fills the details', () => {
+  const suarez = detectBarangay('Suarez')!
+  for (const q of ['there is a leak near the chapel, report it', 'the water looks brown and smells, report it', 'no water here, report it', 'low pressure, report it', 'create me a report']) {
+    it(`"${q}"`, () => {
+      const r = talk([q], { areaPsgc: suarez }).out[0]
+      expect(r.draft).toBeDefined()
+      expect(r.draft?.description).toBe('')
+    })
+  }
+})
