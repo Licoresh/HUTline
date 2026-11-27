@@ -1,0 +1,106 @@
+/**
+ * Microphone listener that cuts speech into utterances: it waits for someone to start talking, keeps a little audio from
+ * just before (so the first syllable isn't lost), and hands over a 16 kHz mono WAV after about a second of silence.
+ * Audio stays in the browser until the app sends it to the local speech server.
+ */
+export interface VadHandle { stop(): void; setPaused(paused: boolean): void; /** 'barge' listens for someone talking over HUTTIE, with a stricter threshold so its own voice doesn't count. */ setMode(mode: 'listen' | 'barge'): void }
+export interface VadOptions {
+  onSegment: (wav: Blob) => void
+  onLevel?: (level: number) => void
+  onSpeechStart?: (barge: boolean) => void
+}
+
+const FRAME = 2048
+const SILENCE_MS = 900
+const MAX_MS = 15000
+const MIN_VOICED_MS = 350
+
+export function encodeWav(chunks: Float32Array[], inRate: number, outRate = 16000): Blob {
+  const total = chunks.reduce((n, c) => n + c.length, 0)
+  const all = new Float32Array(total)
+  let o = 0
+  for (const c of chunks) { all.set(c, o); o += c.length }
+  const ratio = inRate / outRate
+  const n = Math.floor(total / ratio)
+  const pcm = new Int16Array(n)
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio))
+    let sum = 0
+    for (let j = a; j < b && j < total; j++) sum += all[j]
+    pcm[i] = Math.max(-1, Math.min(1, sum / (b - a))) * 32767
+  }
+  const buf = new ArrayBuffer(44 + pcm.length * 2)
+  const v = new DataView(buf)
+  const str = (p: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i)) }
+  str(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVE'); str(12, 'fmt ')
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, outRate, true); v.setUint32(28, outRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true)
+  str(36, 'data'); v.setUint32(40, pcm.length * 2, true)
+  new Int16Array(buf, 44).set(pcm)
+  return new Blob([buf], { type: 'audio/wav' })
+}
+
+export async function startVad(opt: VadOptions): Promise<VadHandle> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } })
+  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+  const ctx = new Ctx()
+  await ctx.resume().catch(() => undefined)
+  const src = ctx.createMediaStreamSource(stream)
+  const proc = ctx.createScriptProcessor(FRAME, 1, 1)
+  const mute = ctx.createGain()
+  mute.gain.value = 0
+  src.connect(proc); proc.connect(mute); mute.connect(ctx.destination)
+  const rate = ctx.sampleRate
+  const frameMs = (FRAME / rate) * 1000
+
+  let paused = false
+  let mode: 'listen' | 'barge' = 'listen'
+  let noise = 0.006
+  let loud = 0
+  let silent = 0
+  let voicedMs = 0
+  let seg: Float32Array[] | null = null
+  let pre: Float32Array[] = []
+
+  const finish = () => {
+    const frames = seg
+    seg = null; pre = []; loud = 0; silent = 0
+    const voiced = voicedMs; voicedMs = 0
+    if (frames && voiced >= MIN_VOICED_MS) opt.onSegment(encodeWav(frames, rate))
+  }
+
+  proc.onaudioprocess = (e) => {
+    if (paused) return
+    const x = new Float32Array(e.inputBuffer.getChannelData(0))
+    let sum = 0
+    for (let i = 0; i < x.length; i++) sum += x[i] * x[i]
+    const rms = Math.sqrt(sum / x.length)
+    opt.onLevel?.(Math.min(1, rms * 9))
+    const barge = mode === 'barge'
+    const thr = barge ? Math.max(0.05, noise * 10) : Math.max(0.014, noise * 3.4)
+    const needFrames = barge ? 4 : 2
+    if (!seg) {
+      pre.push(x)
+      if (pre.length > 10) pre.shift()
+      if (rms > thr) {
+        loud++
+        if (loud >= needFrames) { seg = [...pre]; silent = 0; voicedMs = frameMs * needFrames; opt.onSpeechStart?.(barge) }
+      } else { loud = 0; if (!barge) noise = noise * 0.96 + rms * 0.04 }
+      return
+    }
+    seg.push(x)
+    if (rms > thr) { silent = 0; voicedMs += frameMs } else silent += frameMs
+    if (silent >= SILENCE_MS || seg.length * frameMs >= MAX_MS) finish()
+  }
+
+  return {
+    setMode: (m) => { mode = m; seg = null; pre = []; loud = 0; silent = 0; voicedMs = 0 },
+    setPaused: (p) => { paused = p; if (p) { seg = null; pre = []; loud = 0; silent = 0; voicedMs = 0; opt.onLevel?.(0) } },
+    stop: () => {
+      paused = true
+      proc.onaudioprocess = null
+      try { proc.disconnect(); src.disconnect(); mute.disconnect() } catch { /* already disconnected */ }
+      stream.getTracks().forEach((t) => t.stop())
+      void ctx.close().catch(() => undefined)
+    },
+  }
+}

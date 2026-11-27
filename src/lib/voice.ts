@@ -1,0 +1,103 @@
+import type { Lang } from '../types'
+
+/* Browser speech APIs have no shipped typings. */
+export interface SpeechRec {
+  lang: string; continuous: boolean; interimResults: boolean
+  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null
+  onerror: ((e: { error: string }) => void) | null
+  onend: (() => void) | null
+  start(): void; stop(): void; abort(): void
+}
+type RecCtor = new () => SpeechRec
+const ctor = (): RecCtor | undefined =>
+  typeof window === 'undefined' ? undefined : ((window as unknown as { SpeechRecognition?: RecCtor; webkitSpeechRecognition?: RecCtor }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: RecCtor }).webkitSpeechRecognition)
+
+export const speechInSupported = () => !!ctor()
+export const speechOutSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
+export const newRecognizer = (): SpeechRec | undefined => { const C = ctor(); return C ? new C() : undefined }
+
+/** Recognition languages. Browsers have no Cebuano model, so Bisaya is listened to with the Filipino one. */
+export const RECOG_LANG: Record<Lang, string> = { en: 'en-PH', fil: 'fil-PH', ceb: 'fil-PH' }
+
+/** Speech recognizers often mishear the name, so the wake phrase accepts the usual lookalikes. */
+const NAME = '(?:huttie|hutty|hutti|hutie|huti|hoodie|hudi|hati|hardy|hotty|hottie|hootie|hatty|haati)'
+const WAKE = new RegExp(`\\b(?:hey|hi|hello|okay|ok|oy|uy|hoy|kumusta|musta)[\\s,.!]*${NAME}\\b[\\s,.!?]*`, 'i')
+
+/** Detects "Hey HUTTIE …" and returns what was said after it. */
+export function wakeCommand(transcript: string): { woke: boolean; command: string } {
+  const m = transcript.match(WAKE)
+  if (!m || m.index === undefined) return { woke: false, command: '' }
+  return { woke: true, command: transcript.slice(m.index + m[0].length).trim() }
+}
+
+/** Plain text that sounds right when read aloud. */
+export function speakable(text: string): string {
+  return text
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[“”"]/g, '')
+    .replace(/(\d{1,2}:\d{2})\s*(AM|PM)\s*[–-]\s*(\d{1,2}:\d{2})\s*(AM|PM)/gi, '$1 $2 to $3 $4')
+    .replace(/\b(\d{1,2}:\d{2})\s*(AM|PM)\b/gi, (_m, t, ap) => `${t} ${String(ap).toUpperCase() === 'AM' ? 'A M' : 'P M'}`)
+    .replace(/Puroks?\s*(\d)\s*[–-]\s*(\d)/gi, (m, a, b) => `${/^Puroks/i.test(m) ? 'Puroks' : 'Purok'} ${a} to ${b}`)
+    .replace(/\bHUTline\b/g, 'Hut line')
+    .replace(/\bHUTTIE\b/g, 'Huttie')
+    .replace(/\b(WA|HUT)-([A-Z0-9-]+)/g, (_m, p, rest) => `${p} ${String(rest).replace(/-/g, '').split('').join(' ')}`)
+    .replace(/[·•]/g, ',')
+    .replace(/\s*\n+\s*/g, '. ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
+/** Best installed voice for a language; undefined when the device has none (the browser then uses its default). */
+export function pickVoice(lang: Lang): SpeechSynthesisVoice | undefined {
+  if (!speechOutSupported()) return undefined
+  const voices = window.speechSynthesis.getVoices()
+  const want = lang === 'en' ? ['en-PH', 'en-US', 'en-GB', 'en'] : ['fil-PH', 'fil', 'tl-PH', 'tl', 'en-PH']
+  for (const w of want) {
+    const v = voices.find((x) => x.lang.replace('_', '-').toLowerCase().startsWith(w.toLowerCase()))
+    if (v) return v
+  }
+  return undefined
+}
+
+/* ---- text for the Bisaya and Tagalog voices ----
+ * Those voices have no digits or English clock words, so times, puroks and numbers are written out the way people say them
+ * in both languages (Spanish-style: "alas tres", "kwatro").
+ */
+const ONES = ['sero', 'uno', 'dos', 'tres', 'kwatro', 'singko', 'sais', 'siyete', 'otso', 'nuwebe']
+const TEENS = ['diyes', 'onse', 'dose', 'trese', 'katorse', 'kinse', 'disisais', 'disisiyete', 'disiotso', 'disinuwebe']
+const TENS = ['', '', 'bente', 'trenta', 'kuwarenta', 'singkwenta', 'sesenta', 'setenta', 'otsenta', 'nobenta']
+export function numberWords(n: number): string {
+  if (n < 10) return ONES[n]
+  if (n < 20) return TEENS[n - 10]
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? ` y ${ONES[n % 10]}` : '')
+  return String(n).split('').map((d) => ONES[+d]).join(' ')
+}
+
+export function speakableLocal(text: string, lang: Lang): string {
+  if (lang === 'en') return speakable(text) // the English server voice reads normal English
+  const ceb = lang === 'ceb'
+  const to = ceb ? 'hangtod' : 'hanggang'
+  const part = (h: number, ap: string) => (ap === 'AM' ? (ceb ? 'sa buntag' : 'ng umaga') : h === 12 ? (ceb ? 'sa udto' : 'ng tanghali') : h < 6 ? (ceb ? 'sa hapon' : 'ng hapon') : (ceb ? 'sa gabii' : 'ng gabi'))
+  const clock = (h: string, m: string, ap: string) => {
+    const hh = +h, mm = +m
+    const base = `${hh % 12 === 1 ? 'ala' : 'alas'} ${numberWords(hh % 12 === 0 ? 12 : hh % 12)}`
+    return `${base}${mm === 0 ? '' : mm === 30 ? ' y medya' : ` ${numberWords(mm)}`} ${part(hh, ap.toUpperCase())}`
+  }
+  return text
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/\b(?:WA|HUT)-[A-Z0-9-]+/g, '')
+    .replace(/[“”"]/g, '')
+    .replace(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*[–-]\s*(\d{1,2}):(\d{2})\s*(AM|PM)/gi, (_m, h1, m1, a1, h2, m2, a2) => `${clock(h1, m1, a1)} ${to} ${clock(h2, m2, a2)}`)
+    .replace(/(\d{1,2}):(\d{2})\s*(AM|PM)/gi, (_m, h, m, ap) => clock(h, m, ap))
+    .replace(/(\d+)\s*[–-]\s*(\d+)/g, (_m, a, b) => `${numberWords(+a)} ${to} ${numberWords(+b)}`)
+    .replace(/\d+/g, (d) => numberWords(+d))
+    .replace(/\bHUTline\b/g, 'Hotlayn')
+    .replace(/\bHUTTIE\b/g, 'Huti')
+    .replace(/[·•]/g, ',')
+    .replace(/\s*\n+\s*/g, '. ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
+/** "stop", "wait", "hunong"… said on its own while HUTTIE talks: it only stops speaking, it is not a question. */
+export const isStopWord = (text: string) => /^(stop|stop it|wait|hold on|enough|ok stop|okay stop|hunong|hunong na|undang|undang na|tama na|sandali|sandali lang|teka|teka lang|hinto|huwag na|ayaw na)[.!? ]*$/i.test(text.trim())

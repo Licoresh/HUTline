@@ -1,0 +1,14 @@
+# CPU PyTorch first:  pip install torch --index-url https://download.pytorch.org/whl/cpu
+transformers
+faster-whisper
+av==15.1.0
+fastapi
+uvicorn
+python-multipart
+soundfile
+numpy
+scipy
+huggingface_hub
+kokoro-onnx
+edge-tts  # optional cloud voice, see README
+nvidia-cublas-cu12  # only for the GPU Bisaya/Tagalog listener

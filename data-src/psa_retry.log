@@ -1,0 +1,14 @@
+curl: (28) Operation timed out after 150010 milliseconds with 0 bytes received
+try 1 http=000 bytes=0
+try 2 http=200 bytes=7058
+curl: (28) Operation timed out after 150003 milliseconds with 0 bytes received
+try 3 http=000 bytes=0
+try 4 http=200 bytes=7058
+try 5 http=200 bytes=7058
+curl: (28) Operation timed out after 150008 milliseconds with 0 bytes received
+try 6 http=000 bytes=0
+curl: (28) Operation timed out after 150002 milliseconds with 0 bytes received
+try 7 http=000 bytes=0
+curl: (28) Operation timed out after 150011 milliseconds with 0 bytes received
+try 8 http=000 bytes=0
+GAVEUP

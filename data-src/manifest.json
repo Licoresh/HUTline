@@ -1,0 +1,145 @@
+{
+  "dataset": "barangay-boundaries-repository",
+  "snapshot": "2023-10-24",
+  "namria_version": "2023-11-06",
+  "tolerance_degrees": "t0p005",
+  "tier": "hierarchical (curated)",
+  "attribution": {
+    "psgc": "Philippine Statistics Authority (PSA)",
+    "boundaries": "NAMRIA"
+  },
+  "files": [
+    {
+      "path": "barangays.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 66937084,
+      "md5": "acf5d9329fcd4b79287bb9b47696f781",
+      "sha256": "10606e46cd7b4b34a61f4975f3568bb3c11a48fa355cbe3c4d78c3737e0fcfa9",
+      "features": 42026
+    },
+    {
+      "path": "component_cities.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 487789,
+      "md5": "3c24be75a8fa591f1920dceef68623c7",
+      "sha256": "5e286085b039906f1def9f8fd0a3d8f1231eb9843481034516900ae623378d81",
+      "features": 110
+    },
+    {
+      "path": "country.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 4666534,
+      "md5": "3d5f099b1dde71bb750202180a4b59d7",
+      "sha256": "b93b4a4e02798484fb802f68d4ed5fe15bbe7abae39707d094afeb6ce315e9fe",
+      "features": 3640
+    },
+    {
+      "path": "highly_urbanized_cities.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 175318,
+      "md5": "b7191e6dc870c69e55c006a64ab48ce6",
+      "sha256": "23d2219c0ffaae891a09ba86034f51114c1a952ab7e3edc10d2adbb64d326ad1",
+      "features": 34
+    },
+    {
+      "path": "independent_component_cities.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 24588,
+      "md5": "5a3f1e25115ceb4b30643554c48f47ba",
+      "sha256": "2671f15c1c650972dc157eda58ef3f657b44d2160b68544851c0edfde66b19a1",
+      "features": 6
+    },
+    {
+      "path": "municipalities.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 5973581,
+      "md5": "38e181ea160a7f8c125d8e88513514b8",
+      "sha256": "3c6d8f48f33dab01d6bd0b83a31229577817286a01ac23e5d290ddbd4c6f51ef",
+      "features": 1485
+    },
+    {
+      "path": "non_administrative.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 43773,
+      "md5": "a20c1e57da3eb691c8562e6c9384387b",
+      "sha256": "93fd57a77097725c6813f9fa287fca4e3a5c602c456d311f618842fa64a7c7be",
+      "features": 20
+    },
+    {
+      "path": "provinces.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 3205680,
+      "md5": "f1977fffed10f01f46b12f62b2ecb0c9",
+      "sha256": "60d80617841f0ecad4cb1c304ab82740af68f206737a2fe2cab0ffdc0aedcfbe",
+      "features": 82
+    },
+    {
+      "path": "regions.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 2955658,
+      "md5": "b84b7acabe33bbfc161d3817043ef36e",
+      "sha256": "d4dc71356f1b29f90e4f2737becd9f5216c26d2567f815fd0b9f85f71243d86b",
+      "features": 17
+    },
+    {
+      "path": "special_geographic_areas.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 44938,
+      "md5": "8238d53d9d06b31a4c0ce829f7acc7e4",
+      "sha256": "a60de87142626379a7094641fc768316d9b50452d52d5d163ab700ab52de2e53",
+      "features": 9
+    },
+    {
+      "path": "submunicipalities.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 340,
+      "md5": "b86f77e4b2e19d1989891cd0d2ffd808",
+      "sha256": "d7a94d8db91d5a5838445545953df32d3224479227675920dfa7c3cb57c9b1b1",
+      "features": 0
+    },
+    {
+      "path": "unresolved.geojson",
+      "snapshot": "2023-10-24",
+      "namria_version": "2023-11-06",
+      "tolerance_degrees": "t0p005",
+      "format": "GeoJSON",
+      "bytes": 18444,
+      "md5": "b0643f0d5ae6a68aaa003ac54b4301de",
+      "sha256": "50890ef965a2ee21a8f6afbeecd4685ff1ed41c902d41845fb991932149fca25",
+      "features": 6
+    }
+  ]
+}
