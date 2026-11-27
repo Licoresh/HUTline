@@ -157,7 +157,7 @@ export function VoiceMode({ state, interim, question, answer, reading, error, la
           <Icon name={state === 'paused' ? 'micOff' : 'mic'} size={26} />
           <span>{state === 'paused' ? 'Unmute' : 'Mute'}</span>
         </button>
-        {stack.length > 0 && state === 'speaking' && <button className="vmode__btn vmode__btn--interrupt" onClick={onInterrupt} aria-label="Interrupt HUTTIE and listen">
+        {state === 'speaking' && <button className="vmode__btn vmode__btn--interrupt" onClick={onInterrupt} aria-label="Interrupt HUTTIE and listen">
           <Icon name="wave" size={26} />
           <span>Interrupt</span>
         </button>}
