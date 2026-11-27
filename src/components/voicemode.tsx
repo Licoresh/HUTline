@@ -96,7 +96,7 @@ export function VoiceMode({ state, interim, question, answer, reading, error, la
     : state === 'speaking' ? 'HUTTIE is speaking'
     : state === 'paused' ? 'Microphone is off'
     : 'Getting ready…'
-  const hint = state === 'speaking' ? (engine === 'local' ? 'Talk or tap HUTTIE to interrupt' : 'Tap HUTTIE to interrupt') : state === 'paused' ? 'Tap the microphone to keep talking' : state === 'listening' ? 'Ask about water notices, schedules, trucks or your reports' : ''
+  const hint = state === 'speaking' ? (engine === 'local' ? 'Talk or tap HUTTIE to interrupt' : 'Say a clear phrase or tap HUTTIE to interrupt') : state === 'paused' ? 'Tap the microphone to keep talking' : state === 'listening' ? 'Ask about water notices, schedules, trucks or your reports' : ''
   // Words appear only once something was said: no "…" placeholder, and the hint never floats over the cards.
   const heard = interim && interim !== '…' ? interim : ''
   const spoken = state === 'listening' ? (heard ? `“${heard}”` : '') : state === 'thinking' ? (question ? `“${question}”` : '') : state === 'speaking' ? (reading || answer || '') : ''
@@ -158,6 +158,10 @@ export function VoiceMode({ state, interim, question, answer, reading, error, la
           <Icon name={state === 'paused' ? 'micOff' : 'mic'} size={26} />
           <span>{state === 'paused' ? 'Unmute' : 'Mute'}</span>
         </button>
+        {stack.length > 0 && state === 'speaking' && <button className="vmode__btn vmode__btn--interrupt" onClick={onInterrupt} aria-label="Interrupt HUTTIE and listen">
+          <Icon name="wave" size={26} />
+          <span>Interrupt</span>
+        </button>}
         <button className="vmode__btn vmode__btn--end" onClick={onClose} aria-label="End voice conversation">
           <Icon name="close" size={26} />
           <span>End</span>

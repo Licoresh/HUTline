@@ -18,12 +18,13 @@ export async function checkServer(): Promise<ServerStatus> {
   }
 }
 
-/** Speech to text. `auto` lets the server pick between English and Tagalog/Bisaya. */
-export async function transcribe(wav: Blob, lang: Lang | 'auto', hint?: Lang): Promise<string> {
-  const r = await fetch(`/speech/stt?lang=${lang}${hint ? `&hint=${hint}` : ''}`, { method: 'POST', body: wav, headers: { 'Content-Type': 'application/octet-stream' } })
+export interface Transcript { text: string; confidence: number; noSpeechProbability: number }
+/** Speech to text. Barge-in uses stricter no-speech filtering while HUTTIE is talking. */
+export async function transcribe(wav: Blob, lang: Lang | 'auto', hint?: Lang, barge = false): Promise<Transcript> {
+  const r = await fetch(`/speech/stt?lang=${lang}${hint ? `&hint=${hint}` : ''}&barge=${barge ? '1' : '0'}`, { method: 'POST', body: wav, headers: { 'Content-Type': 'application/octet-stream' } })
   if (!r.ok) throw new Error(`stt ${r.status}`)
-  const j = (await r.json()) as { text?: string }
-  return (j.text ?? '').trim()
+  const j = (await r.json()) as { text?: string; confidence?: number; no_speech_probability?: number }
+  return { text: (j.text ?? '').trim(), confidence: j.confidence ?? -9, noSpeechProbability: j.no_speech_probability ?? 1 }
 }
 
 export interface Playback { stop(): void; /** Turns the voice down to a whisper (true) or back up (false) without losing its place. */ duck(on: boolean): void }

@@ -770,6 +770,7 @@ button.fstep__btn:hover .fstep__l { color: var(--c-teal-700); text-decoration: u
 .vmode__btn svg { box-sizing: content-box; padding: 16px; border-radius: 50%; background: var(--glass); border: 1px solid var(--c-line-strong); color: var(--c-text); }
 .vmode__btn[data-off='true'] svg { background: #e5384a; border-color: #e5384a; color: #fff; }
 .vmode__btn--end svg { background: #e5384a; border-color: #e5384a; color: #fff; }
+.vmode__btn--interrupt svg { background: #e5384a; border-color: #e5384a; color: #fff; }
 @container shell (max-height: 700px) { .vmode__orb, .vmode__ring { width: 150px; height: 150px; margin-top: 0; } .vmode__ring { margin: -75px 0 0 -75px; } .vmode__stage { min-height: 170px; } .vmode__body { min-height: 120px; } .vmode__caption { max-height: 80px; } }
 @container shell (min-width: 600px) { .vmode__orb, .vmode__ring { width: 240px; height: 240px; } .vmode__ring { margin: -120px 0 0 -120px; } .vmode__status { font-size: 1.625rem; } .vmode__caption { font-size: 1.125rem; max-height: 140px; } }
 .vmode .hero__smtext { display: none; }

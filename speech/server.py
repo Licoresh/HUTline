@@ -154,7 +154,7 @@ def _tidy(text: str) -> str:
     return text if len(text.split()) <= 60 else ""
 
 
-def _transcribe(data: bytes, lang: str, hint: str = "") -> dict:
+def _transcribe(data: bytes, lang: str, hint: str = "", barge: bool = False) -> dict:
     from faster_whisper.audio import decode_audio
     t0 = time.time()
     with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
@@ -164,7 +164,7 @@ def _transcribe(data: bytes, lang: str, hint: str = "") -> dict:
     finally:
         os.unlink(path)
     if len(audio) < 16000 * 0.3:
-        return {"text": "", "ms": 0, "lang": lang}
+        return {"text": "", "ms": 0, "lang": lang, "confidence": -9.0, "no_speech_probability": 1.0}
     def run(model, code: str, prompt: str):
         # Guards against Whisper's habit of looping ("sa tubig sa tubig ...") on noise or long audio: retry hotter, drop repeats.
         segs, _ = model.transcribe(
@@ -173,10 +173,11 @@ def _transcribe(data: bytes, lang: str, hint: str = "") -> dict:
             temperature=[0.0, 0.2], compression_ratio_threshold=2.0, log_prob_threshold=-1.0, no_speech_threshold=0.6,
             repetition_penalty=1.15, no_repeat_ngram_size=4,
         )
-        segs = [x for x in segs if x.no_speech_prob < 0.7]
+        segs = [x for x in segs if x.no_speech_prob < (0.45 if barge else 0.7)]
         text = _tidy(" ".join(x.text.strip() for x in segs).strip())
         score = sum(x.avg_logprob for x in segs) / len(segs) if segs else -9.0
-        return text, score
+        no_speech = sum(x.no_speech_prob for x in segs) / len(segs) if segs else 1.0
+        return text, score, no_speech
 
     # Quiet microphones: bring the level up so the model hears the same thing a louder microphone would.
     peak = float(np.max(np.abs(audio))) or 1.0
@@ -188,14 +189,15 @@ def _transcribe(data: bytes, lang: str, hint: str = "") -> dict:
         # One pass in the language the person set (their app language). A second pass in the other language only runs when the first
         # was unsure, so most sentences cost one decode. English is Whisper's strength, Bisaya/Tagalog use the Tagalog setting.
         first = "en" if lang in ("en", "auto") and hint in ("", "en") else "tl"
-        text, score = run(big, first, PROMPT["en"] if first == "en" else PROMPT["ceb" if hint != "fil" else "fil"])
+        text, score, no_speech = run(big, first, PROMPT["en"] if first == "en" else PROMPT["ceb" if hint != "fil" else "fil"])
         used = "en" if first == "en" else (hint if hint in ("fil", "ceb") else "ceb")
-        if lang == "auto" and (not text or score < -0.85):
+        if lang == "auto" and (not text or score < (-0.75 if barge else -0.85)):
             other = "tl" if first == "en" else "en"
-            t2, s2 = run(big, other, PROMPT["en"] if other == "en" else PROMPT["ceb"])
+            t2, s2, n2 = run(big, other, PROMPT["en"] if other == "en" else PROMPT["ceb"])
             if t2 and s2 > score + 0.05:
-                text, used = t2, ("en" if other == "en" else (hint if hint in ("fil", "ceb") else "ceb"))
-        return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": used}
+                text, score, no_speech = t2, s2, n2
+                used = "en" if other == "en" else (hint if hint in ("fil", "ceb") else "ceb")
+        return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": used, "confidence": score, "no_speech_probability": no_speech}
 
     # No GPU: the small base model only knows English well, so choose between it and the Tagalog setting.
     base = stt_model("base")
@@ -203,18 +205,18 @@ def _transcribe(data: bytes, lang: str, hint: str = "") -> dict:
         _, _, probs = base.detect_language(audio)
         lang = "en" if dict(probs).get("en", 0) >= 0.5 else "ceb"
     if lang == "en":
-        text, _ = run(base, "en", PROMPT["en"])
+        text, score, no_speech = run(base, "en", PROMPT["en"])
     else:
-        text, _ = run(base, "tl", PROMPT.get(lang, PROMPT["ceb"]))
-    return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": lang}
+        text, score, no_speech = run(base, "tl", PROMPT.get(lang, PROMPT["ceb"]))
+    return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": lang, "confidence": score, "no_speech_probability": no_speech}
 
 
 @app.post("/speech/stt")
-async def stt(request: Request, lang: str = "auto", hint: str = ""):
+async def stt(request: Request, lang: str = "auto", hint: str = "", barge: bool = False):
     data = await request.body()
     if len(data) < 1500:
-        return {"text": "", "ms": 0, "lang": lang}
-    return await run_in_threadpool(_transcribe, data, lang, hint)
+        return {"text": "", "ms": 0, "lang": lang, "confidence": -9.0, "no_speech_probability": 1.0}
+    return await run_in_threadpool(_transcribe, data, lang, hint, barge)
 
 
 KOKORO = MODELS / "kokoro"

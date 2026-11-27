@@ -18,6 +18,10 @@ const FRAME = 1024 // about 21 ms a frame: talking over HUTTIE is noticed within
 const SILENCE_MS = 650
 const MAX_MS = 9000
 const MIN_VOICED_MS = 400
+const BARGE_RMS_MIN = 0.024
+const BARGE_VOICED_FRAMES = 7
+const BARGE_MIN_MS = 260
+const BARGE_MIN_VOICED_MS = 160
 
 export function encodeWav(chunks: Float32Array[], inRate: number, outRate = 16000): Blob {
   const total = chunks.reduce((n, c) => n + c.length, 0)
@@ -100,7 +104,7 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
     const frames = seg
     seg = null; pre = []; loud = 0; voiced = 0; silent = 0
     const sentenceMs = voicedMs; voicedMs = 0
-    const kept = !!frames && sentenceMs >= (fromBarge ? 200 : MIN_VOICED_MS) && voicedSpeechMs >= (fromBarge ? 90 : 140) // a breath or a bark has no voice in it
+    const kept = !!frames && sentenceMs >= (fromBarge ? BARGE_MIN_MS : MIN_VOICED_MS) && voicedSpeechMs >= (fromBarge ? BARGE_MIN_VOICED_MS : 140) // a breath, whisper or bark must not interrupt
     voicedSpeechMs = 0
     fromBarge = false
     if (kept) opt.onSegment(encodeWav(frames!, rate))
@@ -123,9 +127,9 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
     // Speech starts above `on` and only counts as continuing above the lower `off` (hysteresis), so the end of a sentence is found.
     // While HUTTIE speaks, what the microphone should hear from the speaker is coupling x output level; the person is something louder than that.
     const expected = coupling * play
-    const on = barge ? Math.max(0.012, expected * 1.8 + 0.008, play < 0.03 ? echo * 2 : 0) : Math.max(0.012, noise * 3.5)
+    const on = barge ? Math.max(BARGE_RMS_MIN, expected * 1.8 + 0.012, play < 0.03 ? echo * 2.4 : 0) : Math.max(0.012, noise * 3.5)
     const thr = seg ? (barge ? on * 0.6 : Math.max(0.008, noise * 2.2)) : on
-    const needFrames = 2
+    const needFrames = barge ? 3 : 2
     ;(window as unknown as { __vad?: unknown }).__vad = { mode, rms: +rms.toFixed(4), thr: +thr.toFixed(4), play: +play.toFixed(3), coupling: +coupling.toFixed(3), grace: Math.round(grace), seg: !!seg } // live readout for tuning
     if (!seg) {
       pre.push(x)
@@ -133,9 +137,9 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
       if (barge && grace > 0) grace -= frameMs
       if (rms > thr && !(barge && grace > 0)) {
         loud++
-        if (periodicity(x, rate) >= 0.4) voiced++
+        if (periodicity(x, rate) >= (barge ? 0.5 : 0.4)) voiced++
         // breath, wind and bangs are loud enough but not voiced: they never start a sentence, and never interrupt HUTTIE
-        if (loud >= needFrames && voiced >= (barge ? 3 : 1)) { voicedSpeechMs = voiced * frameMs; seg = [...pre]; silent = 0; voicedMs = frameMs * needFrames; fromBarge = barge; opt.onSpeechStart?.(barge) }
+        if (loud >= needFrames && voiced >= (barge ? BARGE_VOICED_FRAMES : 1)) { voicedSpeechMs = voiced * frameMs; seg = [...pre]; silent = 0; voicedMs = frameMs * needFrames; fromBarge = barge; opt.onSpeechStart?.(barge) }
       } else {
         loud = 0; voiced = 0
         if (barge) {
@@ -146,7 +150,7 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
       return
     }
     seg.push(x)
-    if (rms > thr) { silent = 0; voicedMs += frameMs; if (periodicity(x, rate) >= 0.35) voicedSpeechMs += frameMs } else silent += frameMs
+    if (rms > thr) { silent = 0; voicedMs += frameMs; if (periodicity(x, rate) >= (fromBarge ? 0.5 : 0.35)) voicedSpeechMs += frameMs } else silent += frameMs
     if (silent >= (fromBarge ? 380 : SILENCE_MS) || seg.length * frameMs >= (fromBarge ? 3500 : MAX_MS)) finish()
   }
 
