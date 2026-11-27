@@ -19,8 +19,8 @@ export async function checkServer(): Promise<ServerStatus> {
 }
 
 /** Speech to text. `auto` lets the server pick between English and Tagalog/Bisaya. */
-export async function transcribe(wav: Blob, lang: Lang | 'auto'): Promise<string> {
-  const r = await fetch(`/speech/stt?lang=${lang}`, { method: 'POST', body: wav, headers: { 'Content-Type': 'application/octet-stream' } })
+export async function transcribe(wav: Blob, lang: Lang | 'auto', hint?: Lang): Promise<string> {
+  const r = await fetch(`/speech/stt?lang=${lang}${hint ? `&hint=${hint}` : ''}`, { method: 'POST', body: wav, headers: { 'Content-Type': 'application/octet-stream' } })
   if (!r.ok) throw new Error(`stt ${r.status}`)
   const j = (await r.json()) as { text?: string }
   return (j.text ?? '').trim()

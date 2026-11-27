@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './icons'
 import { HuttieHero } from './chat'
@@ -79,6 +79,15 @@ function DraftBody({ draft, locating, dup, onDup, onDescription, onUseLocation, 
 /** Full-screen spoken conversation, separate from the text chat. The text of the exchange also lands in the chat thread. */
 export function VoiceMode({ state, interim, question, answer, error, lang, speechOut, engine, level, mouth, needsServer, draft, locating, dup, onDup, onMute, onInterrupt, onClose, onDescription, onUseLocation, onMap, onRecord, onReview, stack = [], showcases = {}, onFront, onClosePanel }: Props) {
   const { overlay } = useLayout()
+  const capRef = useRef<HTMLParagraphElement>(null)
+  const [blocked, setBlocked] = useState(false)
+  // When cards over the call squeeze the subtitle until it is cut off, it is shown on the cards instead (faint, still readable).
+  useLayoutEffect(() => {
+    const check = () => { const el = capRef.current; setBlocked(!!el && stack.length > 0 && el.scrollHeight > el.clientHeight + 2) }
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [stack.length, state, interim, answer, question, error])
   if (!overlay) return null
   const status = state === 'listening' ? 'Listening…'
     : state === 'thinking' ? 'Thinking…'
@@ -109,13 +118,14 @@ export function VoiceMode({ state, interim, question, answer, error, lang, speec
         <p className="vmode__status" role="status" aria-live="polite">{status}</p>
         {error
           ? <p className="vmode__err" role="alert"><Icon name="alert" size={16} />{error}</p>
-          : <p className={`vmode__caption${state === 'speaking' ? ' vmode__caption--answer' : ''}`}>{caption}</p>}
+          : <p ref={capRef} className={`vmode__caption${state === 'speaking' ? ' vmode__caption--answer' : ''}${blocked ? ' vmode__caption--hidden' : ''}`}>{caption}</p>}
         {needsServer && !error && <p className="vmode__note"><Icon name="info" size={14} /><span>Bisaya and Tagalog voices need the local speech server. Run <b>npm run speech</b>; until then HUTTIE uses the browser’s voice, which can’t speak Bisaya.</span></p>}
         {!speechOut && !error && <p className="vmode__note">This browser can’t speak answers aloud, so replies appear here and in the chat.</p>}
       </div>
 
       {stack.length > 0 && (
         <div className="vstack" style={{ ['--n' as string]: stack.length }} role="group" aria-label="Open cards">
+          {blocked && caption && !error && <p className="vmode__sub" aria-hidden="true"><span>{caption}</span></p>}
           {stack.map((id, i) => {
             const depth = stack.length - 1 - i // 0 = in front
             const isDraft = id === 'draft'
@@ -127,6 +137,7 @@ export function VoiceMode({ state, interim, question, answer, error, lang, speec
                   <span className="vdraft__ic"><Icon name={isDraft ? 'clipboard' : 'info'} size={18} /></span>
                   <h2 className="h-comp">{card.title}</h2>
                   {isDraft && <span className="vdraft__tag">Not submitted</span>}
+                  <span className="vcard__sp" />
                   {depth === 0 && state === 'speaking' && <button className="vpanel__stop" onClick={onInterrupt}>Stop</button>}
                   <button className="vpanel__x" onClick={(e) => { e.stopPropagation(); onClosePanel?.(id) }} aria-label={`Close ${card.title}`}><Icon name="close" size={18} /></button>
                 </header>

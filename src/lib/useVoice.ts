@@ -108,7 +108,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     if (m === 'live') { setState('thinking'); setInterim('…') }
     let text = ''
     try {
-      text = repairPlaces(await transcribe(wav, langRef.current === 'en' ? 'auto' : langRef.current))
+      text = repairPlaces(await transcribe(wav, 'auto', langRef.current))
     } catch {
       serverBroken.current = true
       setError('The local speech server stopped responding, so HUTTIE switched to the browser’s voice.')

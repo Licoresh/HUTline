@@ -877,3 +877,12 @@ button.fstep__btn:hover .fstep__l { color: var(--c-teal-700); text-decoration: u
 .vcard__head { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4); min-width: 0; flex: none; }
 .vcard__head .h-comp { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vcard__body { overflow-y: auto; min-height: 0; padding: 0 var(--s-4) var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); }
+
+/* the close button is always at the right edge of a card, front or back */
+.vcard__sp { flex: 1 1 0; min-width: 0; }
+.vcard__head > .vpanel__stop, .vcard__head > .vpanel__x { margin-left: 0; }
+
+/* Subtitle moved onto the cards when they hide it: faint so the card stays visible, but readable */
+.vmode__caption--hidden { visibility: hidden; }
+.vmode__sub { position: absolute; left: var(--s-3); right: var(--s-3); bottom: var(--s-3); z-index: 40; margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-m); background: rgb(4 10 22 / 0.5); backdrop-filter: blur(3px); color: var(--c-text); opacity: 0.72; font-size: var(--fs-secondary); line-height: 1.4; text-align: center; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; max-height: 5.6em; overflow: hidden; }
+.vmode__sub > span { display: block; max-height: 100%; overflow: hidden; }

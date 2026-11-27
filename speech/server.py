@@ -119,7 +119,20 @@ def health():
     }
 
 
-def _transcribe(data: bytes, lang: str) -> dict:
+def _tidy(text: str) -> str:
+    """Throws away looping output and collapses repeated words, so noise never turns into a long fake sentence."""
+    import re
+    import zlib
+    if not text:
+        return ""
+    words = text.split()
+    if len(words) > 6 and len(text.encode()) / max(1, len(zlib.compress(text.encode()))) > 2.4:
+        return ""  # highly repetitive: a hallucination
+    text = re.sub(r"(\b[\w'-]+(?:\s+[\w'-]+){0,3}?)(?:\s+\1\b){2,}", r"\1", text, flags=re.I)  # "x x x x" -> "x"
+    return text if len(text.split()) <= 60 else ""
+
+
+def _transcribe(data: bytes, lang: str, hint: str = "") -> dict:
     from faster_whisper.audio import decode_audio
     t0 = time.time()
     with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
@@ -131,22 +144,32 @@ def _transcribe(data: bytes, lang: str) -> dict:
     if len(audio) < 16000 * 0.3:
         return {"text": "", "ms": 0, "lang": lang}
     def run(model, code: str, prompt: str):
+        # Guards against Whisper's habit of looping ("sa tubig sa tubig ...") on noise or long audio: retry hotter, drop repeats.
         segs, _ = model.transcribe(
             audio, language=code, initial_prompt=prompt,
             beam_size=1, vad_filter=True, condition_on_previous_text=False,
+            temperature=[0.0, 0.2], compression_ratio_threshold=2.0, log_prob_threshold=-1.0, no_speech_threshold=0.6,
+            repetition_penalty=1.15, no_repeat_ngram_size=4,
         )
-        segs = list(segs)
-        text = " ".join(x.text.strip() for x in segs).strip()
+        segs = [x for x in segs if x.no_speech_prob < 0.7]
+        text = _tidy(" ".join(x.text.strip() for x in segs).strip())
         score = sum(x.avg_logprob for x in segs) / len(segs) if segs else -9.0
         return text, score
 
     big = stt_model("ceb")
     if big is _stt.get("ceb"):
-        # The GPU model is faster than the base model (about 0.3 s), spells Iligan place names better and still understands English,
-        # so one pass handles every language. Unclear language is decoded as Tagalog, which also suits Bisaya.
-        code = "en" if lang == "en" else "tl"
-        text, _ = run(big, code, PROMPT["en"] if code == "en" else PROMPT.get(lang, PROMPT["ceb"]))
-        return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": "en" if code == "en" else lang}
+        # One GPU model for every language (about 0.3 s a pass). Forcing Tagalog on English speech garbles it and forcing English
+        # on Bisaya does the same, so when the language is unclear both are decoded and the more confident one is kept.
+        if lang == "en":
+            text, _ = run(big, "en", PROMPT["en"]); used = "en"
+        elif lang in ("fil", "ceb"):
+            text, _ = run(big, "tl", PROMPT[lang]); used = lang
+        else:
+            et, es = run(big, "en", PROMPT["en"])
+            tt, ts = run(big, "tl", PROMPT["ceb"])
+            bias = 0.15 if hint == "en" else -0.05 if hint in ("fil", "ceb") else 0.0
+            (text, used) = (et, "en") if es + bias >= ts else (tt, "ceb")
+        return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": used}
 
     # No GPU: the small base model only knows English well, so choose between it and the Tagalog setting.
     base = stt_model("base")
@@ -161,11 +184,11 @@ def _transcribe(data: bytes, lang: str) -> dict:
 
 
 @app.post("/speech/stt")
-async def stt(request: Request, lang: str = "auto"):
+async def stt(request: Request, lang: str = "auto", hint: str = ""):
     data = await request.body()
     if len(data) < 1500:
         return {"text": "", "ms": 0, "lang": lang}
-    return await run_in_threadpool(_transcribe, data, lang)
+    return await run_in_threadpool(_transcribe, data, lang, hint)
 
 
 KOKORO = MODELS / "kokoro"
