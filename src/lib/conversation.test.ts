@@ -111,3 +111,19 @@ describe('HUTTIE spots duplicate reports', () => {
     expect(voice(out[0])).toMatch(/report/)
   })
 })
+
+describe('report draft text', () => {
+  it('keeps only the problem, not the request', async () => {
+    const { problemText } = await import('./chat')
+    expect(problemText('Can you create a report about a water interruption here')).toBe('Water interruption')
+    expect(problemText('report the issue')).toBe('')
+    expect(problemText('please create me a report')).toBe('')
+    expect(problemText('there is a burst pipe near the chapel, report it')).toBe('There is a burst pipe near the chapel')
+    expect(problemText('Naay leaking pipe sa Tibanga')).toBe('Naay leaking pipe sa Tibanga')
+  })
+  it('treats an interruption as no water, so an existing notice blocks it', () => {
+    const { out } = talk(['can you create a report about a water interruption here'])
+    expect(out[0].draft).toBeUndefined()
+    expect(voice(out[0])).toMatch(/already a notice for Tibanga/)
+  })
+})

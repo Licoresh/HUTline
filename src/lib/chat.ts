@@ -36,7 +36,7 @@ const RX = {
   dup: /\b(duplicate|duplicated|doble|already (?:reported|there|made)|someone (?:reported|already)|anyone (?:reported|else)|has anyone|did anyone|any report|same report|nag ?report na|naay nag ?report|may nag ?report|nareport na|gi ?report na|naa na bay report|may report na ba)\b/,
   report: /\b(report|ireport|i report|complain\w*|reklamo|ireklamo|ipasabot|isumbong|sumbong|ipaalam|ipahibalo|pahibalo sa problema|mag ?report)\b/,
   quality: /\b(dirty|brown|muddy|smell\w*|amoy|baho|mabaho|lami|duga|burak|marumi|maputik|kulay|safe to drink|inom|mainom|potable|inumin|mahugaw|hugaw|labong|daok|maulap|cloudy|kolor|may kulay|lahi ang lami)\b/,
-  nowater: /\b(no water|walang tubig|walay tubig|wala(ng|y)? (na |nay |ng |ang |ra |gyud |kami |mi |sa |pa |pay |pa gihapon |gihapon |pa rin |pa din )?tubig|tubig (nay |na |ay |ng )?(wala|walay|walang)|nawalan|nawala (ang )?tubig|dry tap\w*|tuyo|uga ang (gripo|tubig)|putol ang tubig|naputol|hunong ang tubig|nahunong|di lumalabas|hindi lumalabas|dili musulod|dili mogawas|ayaw mogawas|wala pay tubig|wala gyud tubig|water cut|cut off)\b/,
+  nowater: /\b(no water|interruption\w*|interrupted|outage|no supply|walay suplay|walang suplay|walang tubig|walay tubig|wala(ng|y)? (na |nay |ng |ang |ra |gyud |kami |mi |sa |pa |pay |pa gihapon |gihapon |pa rin |pa din )?tubig|tubig (nay |na |ay |ng )?(wala|walay|walang)|nawalan|nawala (ang )?tubig|dry tap\w*|tuyo|uga ang (gripo|tubig)|putol ang tubig|naputol|hunong ang tubig|nahunong|di lumalabas|hindi lumalabas|dili musulod|dili mogawas|ayaw mogawas|wala pay tubig|wala gyud tubig|water cut|cut off)\b/,
   status: /(?<![a-z])(^(water|tubig)( please| po| na)?$|(is there|any) water|water (in|at|here in) my|may tubig|naa(y)? ?(ba)? tubig|naa bay tubig|duna(y)? ba tubig|duna bay tubig|may water|naay water|water status|status sa tubig|kumusta ang tubig|unsa na ang tubig|ngano walay tubig|bakit walang tubig|why no water|why is there no water)(?![a-z])/,
   pressure: /\b(low pressure|mahina|hinay|huyang|pressure|gamay ra|gamay lang|dili kusog|di malakas|hindi malakas|tulo tulo|tinulo tulo|kunti lang)\b/,
   ration: /\b(ration\w*|rasyon|stops?|hunonganan|hintuan|puroks?|rotation|alternate|turno|paliton|truck|tanker|trak|bomberos|bumbero|fire truck|water truck|delivery|ihatod|mag ?igib|igib|makaigib|makaigo|kumuha ng tubig|kuha(on)? (og|ug) tubig|makakuha (og|ug|ng) tubig|saan (pwede |po )?(ako )?(kumuha|makakuha)|asa (ko )?(makakuha|makaigib|makaigo|kuhaan))\b/,
@@ -153,6 +153,20 @@ const T = {
     a: { start: 'Magsugod og report', record: 'Mag-record og video', confirm: 'Kumpirmaha ang lokasyon', review: 'Ipadayon ang draft', signIn: 'Mag-sign in', updates: 'Ablihi ang Updates', schedule: 'Ablihi ang Iskedyul', area: 'Pagpili og barangay' },
   },
 } as const
+
+/**
+ * The problem as the person said it, without the request around it:
+ * "can you create a report about a water interruption here" -> "Water interruption"; "report the issue" -> "".
+ */
+export function problemText(input: string): string {
+  let s = input.trim()
+  s = s.replace(/^(?:(?:hey|hi|hello|ok(?:ay)?|please|pls|huttie|hutti)[\s,]+)*(?:(?:can|could|would|will)\s+(?:you|u)\s+|i\s+(?:want|need|would like)\s+to\s+|i'd like to\s+|help me\s+|let'?s\s+)?(?:please\s+)?(?:(?:create|make|prepare|file|start|draft|write|submit|send|open|i-?report)\s+)?(?:me\s+|us\s+)?(?:(?:a|an|the|my)\s+)?(?:new\s+)?(?:report|reklamo|complaint)?(?:\s+draft)?\s*(?:about|for|of|on|regarding|that|:|-)?\s*/i, '')
+  s = s.replace(/[\s,.]*(?:and\s+)?(?:please\s+)?(?:report|i-?report|create|make)(?:\s+(?:it|this|that))?(?:\s+for me)?[\s.!]*$/i, '')
+  s = s.replace(/[\s,.]*\b(?:here|now|right now|today|please|pls)\b[\s.!]*$/i, '')
+  s = s.replace(/^(?:a|an|the)\s+/i, '').replace(/^[\s,.:;-]+|[\s,.]+$/g, '')
+  if (s.length < 3 || /^(?:(?:the|this|that|my|an?|it)\s+)?(?:issue|problem|concern|thing|one|it|this|that)$/i.test(s)) return ''
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
 
 function inferCategory(t: string): Category | undefined {
   if (RX.leak.test(t)) return 'leak'
@@ -283,7 +297,7 @@ function core(input: string, ctx: ChatCtx): ChatReply {
       const msg = dupVoice(ctx.lang, early, brgyName(dupArea!))
       return { topic: 'report', text: msg, voice: msg, place: dupArea, cards: early.kind === 'notice' ? [{ type: 'notice', id: early.notice.id }] : undefined, sources: ['Active notices and open reports'] }
     }
-    const draft: Partial<ReportDraft> = { category, description: input.trim().slice(0, 280), suggestedBarangay: mentioned, from: 'chat' }
+    const draft: Partial<ReportDraft> = { category, description: problemText(input).slice(0, 280), suggestedBarangay: mentioned, from: 'chat' }
     return {
       topic: 'report',
       voice: category ? sc.draftSaid(catLabel(category), mentioned ? brgyName(mentioned) : '') : tr.draftNoCat,

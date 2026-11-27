@@ -851,3 +851,11 @@ button.fstep__btn:hover .fstep__l { color: var(--c-teal-700); text-decoration: u
 @container shell (min-width: 840px) { .flow--video > .skipcard { grid-column: 1 / -1; } }
 
 .msg { scroll-margin-top: var(--s-3); }
+
+/* Voice call: panels over the call can be closed or the speech stopped from them */
+.vpanel__x { margin-left: auto; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--c-line-strong); color: var(--c-text); flex: none; }
+.vpanel__stop { margin-left: auto; padding: 4px 12px; border-radius: 999px; background: #e5384a; border: 0; color: #fff; font-size: var(--fs-meta); font-weight: var(--fw-semibold); }
+.vpanel__stop + .vpanel__x { margin-left: var(--s-2); }
+.vdraft__tag + .vpanel__x { margin-left: var(--s-2); }
+.vshow { max-height: 46%; display: flex; flex-direction: column; }
+.vshow__body { overflow-y: auto; min-height: 0; padding-top: var(--s-3); }
