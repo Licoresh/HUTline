@@ -13,7 +13,7 @@ export interface VadOptions {
 }
 
 const FRAME = 2048
-const SILENCE_MS = 900
+const SILENCE_MS = 650
 const MAX_MS = 15000
 const MIN_VOICED_MS = 350
 

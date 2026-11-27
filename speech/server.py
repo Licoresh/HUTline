@@ -130,8 +130,8 @@ def _transcribe(data: bytes, lang: str) -> dict:
         os.unlink(path)
     if len(audio) < 16000 * 0.3:
         return {"text": "", "ms": 0, "lang": lang}
-    def run(key: str, code: str, prompt: str):
-        segs, _ = stt_model(key).transcribe(
+    def run(model, code: str, prompt: str):
+        segs, _ = model.transcribe(
             audio, language=code, initial_prompt=prompt,
             beam_size=1, vad_filter=True, condition_on_previous_text=False,
         )
@@ -140,22 +140,23 @@ def _transcribe(data: bytes, lang: str) -> dict:
         score = sum(x.avg_logprob for x in segs) / len(segs) if segs else -9.0
         return text, score
 
+    big = stt_model("ceb")
+    if big is _stt.get("ceb"):
+        # The GPU model is faster than the base model (about 0.3 s), spells Iligan place names better and still understands English,
+        # so one pass handles every language. Unclear language is decoded as Tagalog, which also suits Bisaya.
+        code = "en" if lang == "en" else "tl"
+        text, _ = run(big, code, PROMPT["en"] if code == "en" else PROMPT.get(lang, PROMPT["ceb"]))
+        return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": "en" if code == "en" else lang}
+
+    # No GPU: the small base model only knows English well, so choose between it and the Tagalog setting.
+    base = stt_model("base")
     if lang == "auto":
-        # The Bisaya/Tagalog model turns English into nonsense and the English model does the same to Bisaya, and Whisper cannot
-        # name Cebuano. So when the language is unclear, decode with both and keep the one the model is more confident about.
-        _, _, probs = stt_model("base").detect_language(audio)
-        p_en = dict(probs).get("en", 0)
-        if p_en >= 0.9:
-            text, _ = run("base", "en", PROMPT["en"]); lang = "en"
-        else:
-            et, es = run("base", "en", PROMPT["en"])
-            ct, cs = run("ceb", "tl", PROMPT["ceb"])
-            lang, text = ("en", et) if es + 0.35 * p_en >= cs else ("ceb", ct)
-    elif lang == "en":
-        text, _ = run("base", "en", PROMPT["en"])
+        _, _, probs = base.detect_language(audio)
+        lang = "en" if dict(probs).get("en", 0) >= 0.5 else "ceb"
+    if lang == "en":
+        text, _ = run(base, "en", PROMPT["en"])
     else:
-        # Bisaya and Tagalog use the Cebuano fine-tune (WER about 17% / 22% vs 65% / 52% for base).
-        text, _ = run("ceb", "tl", PROMPT.get(lang, PROMPT["ceb"]))
+        text, _ = run(base, "tl", PROMPT.get(lang, PROMPT["ceb"]))
     return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": lang}
 
 
@@ -242,6 +243,12 @@ def tts(body: TTSBody):
         chunks.append(np.zeros(int(rate * 0.2), dtype=np.float32))
     audio = np.concatenate(chunks) if chunks else np.zeros(1, dtype=np.float32)
     return Response(wav_bytes(audio, rate), media_type="audio/wav")
+
+
+@app.on_event("startup")
+def _warm():
+    import threading
+    threading.Thread(target=lambda: stt_model("ceb"), daemon=True).start()
 
 
 if __name__ == "__main__":
