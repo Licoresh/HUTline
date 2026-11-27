@@ -43,6 +43,27 @@ export function encodeWav(chunks: Float32Array[], inRate: number, outRate = 1600
   return new Blob([buf], { type: 'audio/wav' })
 }
 
+/**
+ * How periodic a frame is (0 to 1): the strongest self-similarity at pitch lags of a human voice (75 to 300 Hz). Vowels in speech
+ * score high; a breath, wind, a fan, a bark or a door score low. Used so only voiced sound can start (or interrupt) a sentence.
+ */
+function periodicity(x: Float32Array, rate: number): number {
+  const ds = Math.max(1, Math.round(rate / 12000))
+  const n = Math.floor(x.length / ds)
+  const y = new Float32Array(n)
+  for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < ds; j++) s += x[i * ds + j]; y[i] = s / ds }
+  const fs = rate / ds
+  const lagMin = Math.floor(fs / 300), lagMax = Math.min(n - 32, Math.floor(fs / 75))
+  let best = 0
+  for (let lag = lagMin; lag <= lagMax; lag++) {
+    let s = 0, a = 0, b = 0
+    for (let i = 0; i + lag < n; i++) { s += y[i] * y[i + lag]; a += y[i] * y[i]; b += y[i + lag] * y[i + lag] }
+    const c = a > 1e-12 && b > 1e-12 ? s / Math.sqrt(a * b) : 0
+    if (c > best) best = c
+  }
+  return best
+}
+
 export async function startVad(opt: VadOptions): Promise<VadHandle> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
@@ -67,6 +88,8 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
   let peak = 0
   let warned = false
   let loud = 0
+  let voiced = 0 // frames in the current loud stretch that sounded like a voice
+  let voicedSpeechMs = 0 // time in the current sentence that sounded like a voice
   let silent = 0
   let voicedMs = 0
   let seg: Float32Array[] | null = null
@@ -75,9 +98,10 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
 
   const finish = () => {
     const frames = seg
-    seg = null; pre = []; loud = 0; silent = 0
-    const voiced = voicedMs; voicedMs = 0
-    const kept = !!frames && voiced >= (fromBarge ? 200 : MIN_VOICED_MS)
+    seg = null; pre = []; loud = 0; voiced = 0; silent = 0
+    const sentenceMs = voicedMs; voicedMs = 0
+    const kept = !!frames && sentenceMs >= (fromBarge ? 200 : MIN_VOICED_MS) && voicedSpeechMs >= (fromBarge ? 90 : 140) // a breath or a bark has no voice in it
+    voicedSpeechMs = 0
     fromBarge = false
     if (kept) opt.onSegment(encodeWav(frames!, rate))
     if (frames) opt.onSpeechEnd?.(kept)
@@ -109,9 +133,11 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
       if (barge && grace > 0) grace -= frameMs
       if (rms > thr && !(barge && grace > 0)) {
         loud++
-        if (loud >= needFrames) { seg = [...pre]; silent = 0; voicedMs = frameMs * needFrames; fromBarge = barge; opt.onSpeechStart?.(barge) }
+        if (periodicity(x, rate) >= 0.4) voiced++
+        // breath, wind and bangs are loud enough but not voiced: they never start a sentence, and never interrupt HUTTIE
+        if (loud >= needFrames && voiced >= (barge ? 3 : 1)) { voicedSpeechMs = voiced * frameMs; seg = [...pre]; silent = 0; voicedMs = frameMs * needFrames; fromBarge = barge; opt.onSpeechStart?.(barge) }
       } else {
-        loud = 0
+        loud = 0; voiced = 0
         if (barge) {
           echo = echo * 0.95 + rms * 0.05
           if (play > 0.05) { const r = rms / play; coupling = r < coupling ? coupling * 0.8 + r * 0.2 : coupling * 0.995 + r * 0.005 } // follows the echo down fast, up slowly
@@ -120,7 +146,7 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
       return
     }
     seg.push(x)
-    if (rms > thr) { silent = 0; voicedMs += frameMs } else silent += frameMs
+    if (rms > thr) { silent = 0; voicedMs += frameMs; if (periodicity(x, rate) >= 0.35) voicedSpeechMs += frameMs } else silent += frameMs
     if (silent >= (fromBarge ? 380 : SILENCE_MS) || seg.length * frameMs >= (fromBarge ? 3500 : MAX_MS)) finish()
   }
 
