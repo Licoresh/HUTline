@@ -124,6 +124,20 @@ export function speakableLocal(text: string, lang: Lang): string {
 /** Sounds the recogniser writes for a cough, a bark or a hum: nothing to answer. */
 export const isNoiseText = (text: string) => { const t = text.trim().replace(/[^\p{L}\s]/gu, '').trim(); return t.length < 2 || /^(?:h+m+|u+h+|u+m+|a+h+|o+h+|e+h+|m+|w+o+f+|b+a+r+k+|a+r+f+|r+u+f+|b+o+w ?w+o+w+|h+a+|h+u+h+)$/i.test(t) }
 
+/**
+ * True when the heard words are mostly HUTTIE's own sentence coming back through the microphone, not the person: such a sound must
+ * not count as an interruption.
+ */
+export function isEcho(heard: string, said: string): boolean {
+  const w = heard.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean)
+  if (w.length < 3) return false
+  const bag = new Set(said.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean))
+  return w.filter((x) => bag.has(x)).length / w.length >= 0.75
+}
+
+/** Sounds Whisper invents out of background noise or silence. */
+export const isJunkText = (text: string) => /^(?:thanks? you(?: for watching)?|thank you\.?|bye(?: bye)?|you|okay|ok|so|yeah|the)[.!? ]*$/i.test(text.trim())
+
 /** Talking over HUTTIE only interrupts it when the word "stop" is said ("stop", "stop it", "stop talking", "Huttie stop"). */
 export const isStopCommand = (text: string) => { const w = text.toLowerCase().replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter(Boolean); return w.length > 0 && w.length <= 4 && w.includes('stop') }
 

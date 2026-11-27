@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Lang } from '../types'
-import { RECOG_LANG, isNoiseText, isStopCommand, isStopWord, newRecognizer, repairPlaces, pickVoice, speakable, speakableLocal, speechInSupported, speechOutSupported, wakeCommand, type SpeechRec } from './voice'
+import { RECOG_LANG, isEcho, isJunkText, isNoiseText, isStopWord, newRecognizer, repairPlaces, pickVoice, speakable, speakableLocal, speechInSupported, speechOutSupported, wakeCommand, type SpeechRec } from './voice'
 import { fixSpeech } from './lingo'
 import { checkServer, playVoice, transcribe, type Playback, type ServerStatus } from './speechServer'
 import { startVad, type VadHandle } from './vad'
@@ -35,6 +35,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
   const serverBroken = useRef(false)
   /** HUTTIE is turned down because someone started talking over it; it stops only if that turns out to be speech. */
   const ducked = useRef(false)
+  const spoken = useRef('') // what HUTTIE is saying now, to tell its echo from the person
   const tryLang = useRef(RECOG_LANG[lang])
   const restartTimer = useRef(0)
   const onUtt = useRef(onUtterance); onUtt.current = onUtterance
@@ -81,6 +82,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
   const speak = useCallback((text: string, l: Lang) => {
     if (!text.trim()) { resume(); return }
     stopSpeech()
+    spoken.current = text
     const id = ++tok.current
     const done = () => { if (id !== tok.current) return; speaking.current = false; play.current = null; finishMouth(); resume() }
     const onStart = () => { if (id === tok.current) { speaking.current = true; setState('speaking') } }
@@ -129,9 +131,10 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     setInterim('')
     if (mode.current !== m) return
     if (ducked.current) {
-      // Someone made a sound over HUTTIE. Only the word "stop" stops it; anything else (noise, other talk) and it carries on speaking.
-      if (!isStopCommand(text)) { duck(false); vad.current?.setMode('barge'); vad.current?.setPaused(false); setState('speaking'); return }
-      stopSpeech(); vad.current?.setPaused(false); setState('listening'); return
+      // Someone made a sound over HUTTIE. Any real word interrupts it (and is answered); background noise, junk the recogniser invents
+      // from noise, and HUTTIE's own voice coming back through the microphone do not, and it carries on speaking.
+      if (!text || isNoiseText(text) || isJunkText(text) || isEcho(text, spoken.current)) { duck(false); vad.current?.setMode('barge'); vad.current?.setPaused(false); setState('speaking'); return }
+      stopSpeech()
     }
     if (!text || (m === 'live' && isStopWord(text))) { vad.current?.setPaused(false); setState(m === 'live' ? 'listening' : 'armed'); return }
     if (m === 'live') { onUtt.current(text); return }

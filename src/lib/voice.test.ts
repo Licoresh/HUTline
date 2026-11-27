@@ -87,10 +87,23 @@ describe('sounds that are not speech', () => {
   })
 })
 
-describe('only "stop" interrupts HUTTIE', () => {
+describe('stop word list (used when HUTTIE is not speaking)', () => {
   it('accepts the word stop in a short phrase and nothing else', async () => {
     const { isStopCommand } = await import('./voice')
     for (const t of ['stop', 'Stop.', 'stop it', 'Huttie stop', 'stop talking please']) expect(isStopCommand(t)).toBe(true)
     for (const t of ['wait', 'hold on', 'what about tomorrow', 'I said no, so please do not stop me from asking', 'hello', '']) expect(isStopCommand(t)).toBe(false)
+  })
+})
+
+describe('what counts as an interruption', () => {
+  it('ignores HUTTIE\'s own voice and invented words, not real ones', async () => {
+    const { isEcho, isJunkText, isNoiseText } = await import('./voice')
+    const said = 'Today, Friday, trucks come from 6 AM to 9 AM and from 3 PM to 5 PM, serving Puroks 4 to 5.'
+    expect(isEcho('trucks come from 6 AM to 9 AM', said)).toBe(true)
+    expect(isEcho('what about tomorrow', said)).toBe(false)
+    expect(isEcho('wait', said)).toBe(false)
+    expect(isJunkText('Thank you.')).toBe(true)
+    expect(isJunkText('purok six')).toBe(false)
+    expect(isNoiseText('Hmm')).toBe(true)
   })
 })
