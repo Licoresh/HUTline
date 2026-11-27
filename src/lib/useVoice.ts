@@ -107,7 +107,8 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     speaking.current = true
     // Keep one interruption listener active during speech: VAD with the local engine, browser recognition otherwise.
     if (vad.current && mode.current === 'live' && useServerStt()) { stopBrowserRec(); vad.current.setMode('barge'); vad.current.setPaused(false) }
-    else if (!(mode.current === 'live' && rec.current)) pauseListening()
+    else if (mode.current === 'live' && !paused.current) beginRef.current('live')
+    else pauseListening()
     setState('speaking')
     if (serverRef.current.tts.includes(l)) {
       play.current = playVoice(sentences.map((show) => ({ show, say: speakableLocal(show, l) })).filter((x) => x.say.trim()), l, { onStart, onEnd: done, onSentence: (show) => { if (id === tok.current) { spoken.current = show; setReading(show) } }, onLevel: (l) => { setMouth(l); vad.current?.setPlayback(l) }, onError: () => { play.current = null; browserSpeak() } })
@@ -160,8 +161,8 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     stopBrowserRec()
     mode.current = m
     setError(undefined)
-    setState(m === 'live' ? 'listening' : 'armed')
-    if (vad.current) { vad.current.setMode('listen'); vad.current.setPaused(false); return }
+    if (!speaking.current) setState(m === 'live' ? 'listening' : 'armed')
+    if (vad.current) { vad.current.setMode(speaking.current ? 'barge' : 'listen'); vad.current.setPaused(false); return }
     const tk = ++vadTok.current
     startVad({
       onLevel: (v) => setLevel(v),
@@ -171,7 +172,10 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
       onSegment: (wav) => { void handleSegment(wav) },
       onSpeechEnd: (kept) => { if (!kept && ducked.current) { duck(false); vad.current?.setMode('barge'); setState('speaking') } },
       onNoSignal: () => setError('I can’t hear any sound from your microphone. Check that the right input is chosen in Chrome (lock icon, Site settings, Microphone) and that it isn’t muted.'),
-    }).then((h) => { if (tk !== vadTok.current) h.stop(); else vad.current = h }).catch(micError)
+    }).then((h) => {
+      if (tk !== vadTok.current) h.stop()
+      else { vad.current = h; h.setMode(speaking.current ? 'barge' : 'listen'); h.setPaused(paused.current) }
+    }).catch(micError)
   }, [duck, handleSegment, micError, stopBrowserRec, stopSpeech])
 
   const beginBrowser = useCallback((m: 'wake' | 'live') => {
@@ -187,16 +191,18 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const result = e.results[i]
         if (result.isFinal) {
-          fin += result[0].transcript
+          fin += ` ${result[0].transcript}`
           if (typeof result[0].confidence === 'number') confidence = Math.min(confidence ?? 1, result[0].confidence)
-        } else part += result[0].transcript
+        } else part += ` ${result[0].transcript}`
       }
       setInterim((part || fin).trim())
-      const text = fin.trim()
+      const text = fixSpeech(repairPlaces(fin.trim()))
       if (!text) return
       if (speaking.current) {
         if (m === 'live' && isReliableBrowserBarge(text, confidence, spoken.current)) {
-          stopBrowserRec(); setInterim(''); stopSpeech(); setState('thinking'); onUtt.current(text)
+          stopBrowserRec(); setInterim(''); stopSpeech()
+          if (isStopWord(text)) { beginRef.current('live'); return }
+          setState('thinking'); onUtt.current(text)
         }
         return
       }
@@ -221,7 +227,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     setError(undefined)
     if (!speaking.current) setState(m === 'live' ? 'listening' : 'armed')
     try { r.start() } catch { /* start() throws if already running */ }
-  }, [micError, stopBrowserRec])
+  }, [micError, stopBrowserRec, stopSpeech])
 
   const begin = useCallback((m: 'wake' | 'live') => { if (useServerStt()) beginServer(m); else beginBrowser(m) }, [beginBrowser, beginServer])
   beginRef.current = begin

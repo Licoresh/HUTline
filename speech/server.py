@@ -169,7 +169,7 @@ def _transcribe(data: bytes, lang: str, hint: str = "", barge: bool = False) -> 
         # Guards against Whisper's habit of looping ("sa tubig sa tubig ...") on noise or long audio: retry hotter, drop repeats.
         segs, _ = model.transcribe(
             audio, language=code, initial_prompt=prompt, hotwords=HOTWORDS,
-            beam_size=3, vad_filter=True, condition_on_previous_text=False,
+            beam_size=5, vad_filter=True, condition_on_previous_text=False,
             temperature=[0.0, 0.2], compression_ratio_threshold=2.0, log_prob_threshold=-1.0, no_speech_threshold=0.6,
             repetition_penalty=1.15, no_repeat_ngram_size=4,
         )
@@ -201,13 +201,18 @@ def _transcribe(data: bytes, lang: str, hint: str = "", barge: bool = False) -> 
 
     # No GPU: the small base model only knows English well, so choose between it and the Tagalog setting.
     base = stt_model("base")
-    if lang == "auto":
-        _, _, probs = base.detect_language(audio)
-        lang = "en" if dict(probs).get("en", 0) >= 0.5 else "ceb"
-    if lang == "en":
-        text, score, no_speech = run(base, "en", PROMPT["en"])
-    else:
-        text, score, no_speech = run(base, "tl", PROMPT.get(lang, PROMPT["ceb"]))
+    automatic = lang == "auto"
+    if automatic:
+        # Start with the selected app language. Short, accented phrases make language detection unreliable.
+        lang = hint if hint in ("en", "fil", "ceb") else "en"
+    code = "en" if lang == "en" else "tl"
+    text, score, no_speech = run(base, code, PROMPT.get(lang))
+    if automatic and (not text or score < (-0.75 if barge else -0.85)):
+        other_lang = "fil" if code == "en" else "en"
+        other_code = "tl" if code == "en" else "en"
+        t2, s2, n2 = run(base, other_code, PROMPT[other_lang])
+        if t2 and s2 > score + 0.05:
+            text, score, no_speech, lang = t2, s2, n2, other_lang
     return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": lang, "confidence": score, "no_speech_probability": no_speech}
 
 

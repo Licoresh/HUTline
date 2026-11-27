@@ -15,7 +15,7 @@ export interface VadOptions {
 }
 
 const FRAME = 1024 // about 21 ms a frame: talking over HUTTIE is noticed within roughly 50 ms
-const SILENCE_MS = 650
+const SILENCE_MS = 900 // allow a short pause while the person finds the next word
 const MAX_MS = 9000
 const MIN_VOICED_MS = 400
 const BARGE_RMS_MIN = 0.024
