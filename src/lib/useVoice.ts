@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Lang } from '../types'
-import { RECOG_LANG, isStopWord, newRecognizer, pickVoice, speakable, speakableLocal, speechInSupported, speechOutSupported, wakeCommand, type SpeechRec } from './voice'
+import { RECOG_LANG, isStopWord, newRecognizer, repairPlaces, pickVoice, speakable, speakableLocal, speechInSupported, speechOutSupported, wakeCommand, type SpeechRec } from './voice'
 import { checkServer, playVoice, transcribe, type Playback, type ServerStatus } from './speechServer'
 import { startVad, type VadHandle } from './vad'
 
@@ -108,7 +108,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     if (m === 'live') { setState('thinking'); setInterim('…') }
     let text = ''
     try {
-      text = await transcribe(wav, langRef.current === 'en' ? 'auto' : langRef.current)
+      text = repairPlaces(await transcribe(wav, langRef.current === 'en' ? 'auto' : langRef.current))
     } catch {
       serverBroken.current = true
       setError('The local speech server stopped responding, so HUTTIE switched to the browser’s voice.')

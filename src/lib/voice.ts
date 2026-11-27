@@ -1,4 +1,6 @@
 import type { Lang } from '../types'
+import { BARANGAYS } from '../data/sample'
+import { distance } from './lingo'
 
 /* Browser speech APIs have no shipped typings. */
 export interface SpeechRec {
@@ -30,13 +32,22 @@ export function wakeCommand(transcript: string): { woke: boolean; command: strin
   return { woke: true, command: transcript.slice(m.index + m[0].length).trim() }
 }
 
+/** "3:00 PM" -> "3 in the afternoon", "6:30 AM" -> "6 30 in the morning": voices read bare clock digits as "3, 0 0" and often mix up AM and PM. */
+function clockEn(h: string, m: string, ap: string): string {
+  const hh = +h, mm = +m, pm = ap.toUpperCase() === 'PM'
+  const hour = hh % 12 === 0 ? 12 : hh % 12
+  const when = !pm ? (hour === 12 ? 'at night' : 'in the morning') : hour === 12 ? 'at noon' : hour < 6 ? 'in the afternoon' : hour < 9 ? 'in the evening' : 'at night'
+  const mins = mm === 0 ? '' : mm < 10 ? ` oh ${mm}` : ` ${mm}`
+  return `${hour}${mins} ${when}`
+}
+
 /** Plain text that sounds right when read aloud. */
 export function speakable(text: string): string {
   return text
     .replace(/https?:\/\/\S+/g, '')
     .replace(/[“”"]/g, '')
-    .replace(/(\d{1,2}:\d{2})\s*(AM|PM)\s*[–-]\s*(\d{1,2}:\d{2})\s*(AM|PM)/gi, '$1 $2 to $3 $4')
-    .replace(/\b(\d{1,2}:\d{2})\s*(AM|PM)\b/gi, (_m, t, ap) => `${t} ${String(ap).toUpperCase() === 'AM' ? 'A M' : 'P M'}`)
+    .replace(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*[–-]\s*(\d{1,2}):(\d{2})\s*(AM|PM)/gi, (_m, h1, m1, a1, h2, m2, a2) => `from ${clockEn(h1, m1, a1)} to ${clockEn(h2, m2, a2)}`)
+    .replace(/(\d{1,2}):(\d{2})\s*(AM|PM)/gi, (_m, h, m, ap) => clockEn(h, m, ap))
     .replace(/Puroks?\s*(\d)\s*[–-]\s*(\d)/gi, (m, a, b) => `${/^Puroks/i.test(m) ? 'Puroks' : 'Purok'} ${a} to ${b}`)
     .replace(/\bHUTline\b/g, 'Hut line')
     .replace(/\bHUTTIE\b/g, 'Huttie')
@@ -101,3 +112,23 @@ export function speakableLocal(text: string, lang: Lang): string {
 
 /** "stop", "wait", "hunong"… said on its own while HUTTIE talks: it only stops speaking, it is not a question. */
 export const isStopWord = (text: string) => /^(stop|stop it|wait|hold on|enough|ok stop|okay stop|hunong|hunong na|undang|undang na|tama na|sandali|sandali lang|teka|teka lang|hinto|huwag na|ayaw na)[.!? ]*$/i.test(text.trim())
+
+const ONE_WORD = BARANGAYS.map((b) => ({ name: b.name, key: b.name.toLowerCase().replace(/[^a-z]/g, '') })).filter((b) => !/\s/.test(b.name))
+/**
+ * Speech recognisers spell Iligan place names by sound ("Tubanga", "Palo"). Words that are one or two letters away from a
+ * one-word barangay name become that name, so the chat engine recognises them.
+ */
+export function repairPlaces(text: string): string {
+  return text.replace(/[A-Za-z]{4,}/g, (w) => {
+    const k = w.toLowerCase()
+    let best: { name: string; d: number } | undefined
+    for (const b of ONE_WORD) {
+      if (k === b.key) return b.name
+      if (k[0] !== b.key[0] || Math.abs(k.length - b.key.length) > 1) continue
+      const max = b.key.length >= 8 ? 2 : 1
+      const d = distance(k, b.key, max)
+      if (d <= max && (!best || d < best.d)) best = { name: b.name, d }
+    }
+    return best ? best.name : w
+  })
+}
