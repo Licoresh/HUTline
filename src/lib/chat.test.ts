@@ -5,20 +5,30 @@ import { ANNOUNCEMENTS, NOW, SEED_REPORTS, brgyName } from '../data/sample'
 const base = { lang: 'en' as const, signedIn: false, reports: [], now: NOW }
 
 describe('HUTTIE grounding', () => {
-  it('drafts a leak report from a Cebuano message without inventing coordinates', () => {
+  it('does not open a draft just because someone mentions a leak', () => {
     const r = respond('Naay leaking pipe diri dapit sa Tibanga.', base)
-    expect(r.draft?.category).toBe('leak')
-    expect(brgyName(r.draft?.suggestedBarangay)).toBe('Tibanga')
-    expect(r.actions?.map((a) => a.id)).toEqual(['confirm-location', 'record-video', 'review-report'])
-    expect(r.text).toMatch(/lima-ka-segundo/) // answered in Cebuano because the message was Cebuano
-    expect(JSON.stringify(r)).not.toMatch(/lng|lat|longitude|latitude/i)
-    expect(r.draft).not.toHaveProperty('location')
+    expect(r.draft).toBeUndefined()
+    expect(r.cards).toBeUndefined()
+    expect(r.actions).toBeUndefined()
+    expect(r.text).toMatch(/draft/i)
+  })
+  it('opens a report draft only for a clear create or report command', () => {
+    for (const q of ['report draft', 'draft a report', 'make a report', 'create a report', 'report a leak']) {
+      expect(respond(q, base).draft, q).toBeDefined()
+    }
+    for (const q of ['Can I report this?', 'there is a leak near my house']) {
+      const r = respond(q, base)
+      expect(r.draft, q).toBeUndefined()
+      expect(r.cards, q).toBeUndefined()
+    }
   })
   it('answers an active notice with its own restoration statement only', () => {
     const r = respond('No water in Tibanga', base)
     expect(r.sources?.some((s) => s.includes('WA-26-1141'))).toBe(true)
     expect(r.text).toContain('No restoration time has been announced')
     expect(r.text).not.toMatch(/\b(will return|expected at|back by)\b/i)
+    expect(r.draft).toBeUndefined()
+    expect(r.actions).toBeUndefined()
   })
   it('works in Cebuano and Filipino', () => {
     expect(respond('walay tubig sa Tibanga', { ...base, lang: 'ceb' }).text).toContain('Wala pa’y gipahibalo')
@@ -40,6 +50,8 @@ describe('HUTTIE grounding', () => {
     const r = respond('brown water, is it safe to drink?', base)
     expect(r.text).not.toMatch(/is safe to drink|potable|it is safe/i)
     expect(r.text).toMatch(/can’t tell/)
+    expect(r.draft).toBeUndefined()
+    expect(r.actions).toBeUndefined()
   })
   it('keeps report lookup behind sign-in', () => {
     const g = respond('track my report', base)
@@ -135,12 +147,11 @@ describe('HUTTIE grounding', () => {
     expect(respond('unsaon pag report', c).topic).toBe('howto')
     expect(respond('pno mag report', c).topic).toBe('howto')
     expect(respond('paano ireprt', c).topic).toBe('howto')
-    // leak drafts with typos
+    // Leak mentions alone do not create a draft.
     const leak = respond('naay buak nga tubo sa tibnga', c)
     expect(leak.topic).toBe('report')
-    expect(leak.draft?.category).toBe('leak')
-    expect(leak.draft?.suggestedBarangay).toBe(tibanga)
-    expect(respond('mhina ang tubig sa poblasyon', c).draft?.category).toBe('low-pressure')
+    expect(leak.draft).toBeUndefined()
+    expect(respond('mhina ang tubig sa poblasyon', c).draft).toBeUndefined()
     // social shortcuts
     expect(respond('tnx po', c).text).toMatch(/Walang anuman|Sige lang/)
     expect(respond('gud am', c).text).toMatch(/^Good morning!/)

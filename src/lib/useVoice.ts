@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Lang } from '../types'
-import { RECOG_LANG, isEcho, isJunkText, isNoiseText, isStopWord, newRecognizer, repairPlaces, pickVoice, speakable, speakableLocal, speechInSupported, speechOutSupported, wakeCommand, type SpeechRec } from './voice'
+import { RECOG_LANG, isEcho, isNoiseText, isReliableBrowserBarge, isReliableServerBarge, isStopWord, newRecognizer, repairPlaces, pickVoice, speakable, speakableLocal, speechInSupported, speechOutSupported, wakeCommand, type SpeechRec } from './voice'
 import { fixSpeech } from './lingo'
 import { checkServer, playVoice, transcribe, type Playback, type ServerStatus } from './speechServer'
 import { startVad, type VadHandle } from './vad'
@@ -99,17 +99,18 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
         const u = new SpeechSynthesisUtterance(speakable(show))
         if (v) { u.voice = v; u.lang = v.lang } else u.lang = RECOG_LANG[l]
         u.rate = 1; u.pitch = 1.05
-        u.onstart = () => { if (id === tok.current) setReading(show); if (k === 0) { onStart(); setMouth(-1) } }
+        u.onstart = () => { if (id === tok.current) { spoken.current = show; setReading(show) } if (k === 0) { onStart(); setMouth(-1) } }
         if (k === sentences.length - 1) { u.onend = done; u.onerror = done } else u.onerror = done
         window.speechSynthesis.speak(u)
       })
     }
     speaking.current = true
-    // With the local engine the microphone stays open so talking over HUTTIE interrupts it; otherwise listening pauses.
-    if (vad.current && mode.current === 'live' && useServerStt()) { stopBrowserRec(); vad.current.setMode('barge'); vad.current.setPaused(false) } else pauseListening()
+    // Keep one interruption listener active during speech: VAD with the local engine, browser recognition otherwise.
+    if (vad.current && mode.current === 'live' && useServerStt()) { stopBrowserRec(); vad.current.setMode('barge'); vad.current.setPaused(false) }
+    else if (!(mode.current === 'live' && rec.current)) pauseListening()
     setState('speaking')
     if (serverRef.current.tts.includes(l)) {
-      play.current = playVoice(sentences.map((show) => ({ show, say: speakableLocal(show, l) })).filter((x) => x.say.trim()), l, { onStart, onEnd: done, onSentence: (show) => { if (id === tok.current) setReading(show) }, onLevel: (l) => { setMouth(l); vad.current?.setPlayback(l) }, onError: () => { play.current = null; browserSpeak() } })
+      play.current = playVoice(sentences.map((show) => ({ show, say: speakableLocal(show, l) })).filter((x) => x.say.trim()), l, { onStart, onEnd: done, onSentence: (show) => { if (id === tok.current) { spoken.current = show; setReading(show) } }, onLevel: (l) => { setMouth(l); vad.current?.setPlayback(l) }, onError: () => { play.current = null; browserSpeak() } })
     } else browserSpeak()
   }, [pauseListening, resume, stopBrowserRec, stopSpeech])
 
@@ -123,25 +124,27 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
   /** One spoken utterance heard by the local server engine. */
   const handleSegment = useCallback(async (wav: Blob) => {
     const m = mode.current
-    if (m === 'off' || (speaking.current && !ducked.current)) return
+    const barge = ducked.current
+    if (m === 'off' || (speaking.current && !barge)) return
     vad.current?.setPaused(true)
     if (m === 'live') setState('thinking')
-    let text = ''
+    let transcript = { text: '', confidence: -9, noSpeechProbability: 1 }
     try {
-      text = fixSpeech(repairPlaces(await transcribe(wav, 'auto', langRef.current)))
+      transcript = await transcribe(wav, 'auto', langRef.current, barge)
     } catch {
+      if (ducked.current) duck(false)
       serverBroken.current = true
       setError('The local speech server stopped responding, so HUTTIE switched to the browser’s voice.')
       stopVad()
       if (mode.current !== 'off') beginRef.current(mode.current)
       return
     }
+    const text = fixSpeech(repairPlaces(transcript.text))
     setInterim('')
     if (mode.current !== m) return
-    if (ducked.current) {
-      // Someone made a sound over HUTTIE. Any real word interrupts it (and is answered); background noise, junk the recogniser invents
-      // from noise, and HUTTIE's own voice coming back through the microphone do not, and it carries on speaking.
-      if (!text || isNoiseText(text) || isJunkText(text) || isEcho(text, spoken.current)) { duck(false); vad.current?.setMode('barge'); vad.current?.setPaused(false); setState('speaking'); return }
+    if (barge) {
+      // Only stop playback when the VAD and Whisper both agree this was clear, voiced speech.
+      if (!isReliableServerBarge(text, transcript.confidence, transcript.noSpeechProbability) || isNoiseText(text) || isEcho(text, spoken.current)) { duck(false); vad.current?.setMode('barge'); vad.current?.setPaused(false); setState('speaking'); return }
       stopSpeech()
     }
     if (!text || (m === 'live' && isStopWord(text))) { vad.current?.setPaused(false); setState(m === 'live' ? 'listening' : 'armed'); return }
@@ -180,11 +183,24 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     r.continuous = true
     r.interimResults = true
     r.onresult = (e) => {
-      let fin = '', part = ''
-      for (let i = e.resultIndex; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (part += e.results[i][0].transcript))
+      let fin = '', part = '', confidence: number | undefined
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const result = e.results[i]
+        if (result.isFinal) {
+          fin += result[0].transcript
+          if (typeof result[0].confidence === 'number') confidence = Math.min(confidence ?? 1, result[0].confidence)
+        } else part += result[0].transcript
+      }
       setInterim((part || fin).trim())
       const text = fin.trim()
-      if (!text || speaking.current) return
+      if (!text) return
+      if (speaking.current) {
+        if (m === 'live' && isReliableBrowserBarge(text, confidence, spoken.current)) {
+          stopBrowserRec(); setInterim(''); stopSpeech(); setState('thinking'); onUtt.current(text)
+        }
+        return
+      }
+      if (isNoiseText(text)) return
       if (m === 'live') { if (isStopWord(text)) return; stopBrowserRec(); setInterim(''); setState('thinking'); onUtt.current(text); return }
       const w = wakeCommand(text)
       if (w.woke) { setInterim(''); onWk.current(w.command) }
@@ -199,11 +215,11 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     r.onend = () => {
       if (rec.current !== r) return
       rec.current = null
-      if (!speaking.current && !paused.current && (mode.current === 'live' || mode.current === 'wake')) restartTimer.current = window.setTimeout(() => beginRef.current(mode.current as 'wake' | 'live'), 250)
+      if (!paused.current && (mode.current === 'live' || mode.current === 'wake')) restartTimer.current = window.setTimeout(() => beginRef.current(mode.current as 'wake' | 'live'), 250)
     }
     rec.current = r
     setError(undefined)
-    setState(m === 'live' ? 'listening' : 'armed')
+    if (!speaking.current) setState(m === 'live' ? 'listening' : 'armed')
     try { r.start() } catch { /* start() throws if already running */ }
   }, [micError, stopBrowserRec])
 

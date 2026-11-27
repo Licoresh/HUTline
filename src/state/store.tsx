@@ -36,7 +36,7 @@ interface State extends Persisted { stack: Route[]; chat: ChatMessageData[] }
 
 export const EMPTY_DRAFT: ReportDraft = { description: '', street: '', sitio: '', landmark: '' }
 const KEY = 'hutline.v1'
-const initial: Persisted = { motion: 'on', theme: 'dark', user: 'guest', areaPsgc: FOCUS_PSGC, lang: 'en', prefs: { notices: true, reports: true }, readIds: [], reports: SEED_REPORTS, draft: EMPTY_DRAFT, onboarded: false }
+const initial: Persisted = { motion: 'on', theme: 'light', user: 'guest', areaPsgc: FOCUS_PSGC, lang: 'en', prefs: { notices: true, reports: true }, readIds: [], reports: SEED_REPORTS, draft: EMPTY_DRAFT, onboarded: false }
 
 function load(): Persisted {
   try {

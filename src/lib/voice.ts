@@ -5,7 +5,7 @@ import { distance } from './lingo'
 /* Browser speech APIs have no shipped typings. */
 export interface SpeechRec {
   lang: string; continuous: boolean; interimResults: boolean
-  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null
+  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string; confidence?: number } }> }) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
   start(): void; stop(): void; abort(): void
@@ -130,8 +130,11 @@ export const isNoiseText = (text: string) => { const t = text.trim().replace(/[^
  */
 export function isEcho(heard: string, said: string): boolean {
   const w = heard.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean)
-  if (w.length < 3) return false
-  const bag = new Set(said.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean))
+  if (!w.length) return false
+  const saidWords = said.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean)
+  const bag = new Set(saidWords)
+  if (w.length === 1) return bag.has(w[0])
+  if (w.length === 2) return saidWords.some((word, i) => word === w[0] && saidWords[i + 1] === w[1])
   return w.filter((x) => bag.has(x)).length / w.length >= 0.75
 }
 
@@ -143,6 +146,19 @@ export const isStopCommand = (text: string) => { const w = text.toLowerCase().re
 
 /** "stop", "wait", "hunong"… said on its own while HUTTIE talks: it only stops speaking, it is not a question. */
 export const isStopWord = (text: string) => /^(stop|stop it|wait|hold on|enough|ok stop|okay stop|hunong|hunong na|undang|undang na|tama na|sandali|sandali lang|teka|teka lang|hinto|huwag na|ayaw na)[.!? ]*$/i.test(text.trim())
+
+/** Keep a spoken interruption only when the recognizer reports clear speech rather than noise. */
+export function isReliableServerBarge(text: string, confidence: number, noSpeechProbability: number): boolean {
+  return !!text.trim() && confidence >= -0.75 && noSpeechProbability <= 0.45
+}
+
+/** Browser speech recognition has no separate VAD, so require a confident phrase and reject HUTTIE's playback. */
+export function isReliableBrowserBarge(text: string, confidence: number | undefined, said: string): boolean {
+  const t = text.trim()
+  if (!t || isNoiseText(t) || isEcho(t, said)) return false
+  if (confidence !== undefined && confidence > 0) return confidence >= 0.72
+  return t.split(/\s+/).length >= 2 || isStopWord(t)
+}
 
 /** The consonants of a word: recognisers keep these and change the vowels ("Siraz" for Suarez, "Tubanga" for Tibanga). */
 const skeleton = (w: string) => w.replace(/[aeiouy]/g, '').replace(/(.)+/g, '$1')

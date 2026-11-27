@@ -41,6 +41,7 @@ const RX = {
   pin: /\b(pin ?point|pin|i-?pin|locate|ilagay|ibutang|ibutang ang pin|mark)\b/,
   dup: /\b(duplicate|duplicated|doble|already (?:reported|there|made)|someone (?:reported|already)|anyone (?:reported|else)|has anyone|did anyone|any report|same report|nag ?report na|naay nag ?report|may nag ?report|nareport na|gi ?report na|naa na bay report|may report na ba)\b/,
   report: /\b(report|ireport|i report|complain\w*|reklamo|ireklamo|ipasabot|isumbong|sumbong|ipaalam|ipahibalo|pahibalo sa problema|mag ?report)\b/,
+  reportStart: /\b(?:report\s+draft|draft\s+(?:(?:a|the|my)\s+)?report|(?:make|create|start|prepare|file|submit)\s+(?:(?:me)\s+)?(?:(?:a|the)\s+)?report|(?:report|i-?report|ireport|complain|reklamo|ireklamo|isumbong|mag ?report)\s+(?:(?:a|the|my|og|sa)\s+)?(?:leak\w*|problem|issue|water problem|water issue|pipe|broken pipe|leaking pipe|no water|low pressure|dirty water|brown water|it))\b/,
   quality: /\b(dirty|brown|muddy|smell\w*|amoy|baho|mabaho|lami|duga|burak|marumi|maputik|kulay|safe to drink|inom|mainom|potable|inumin|mahugaw|hugaw|labong|daok|maulap|cloudy|kolor|may kulay|lahi ang lami)\b/,
   nowater: /\b(no water|interruption\w*|interrupted|outage|no supply|walay suplay|walang suplay|walang tubig|walay tubig|wala(ng|y)? (na |nay |ng |ang |ra |gyud |kami |mi |sa |pa |pay |pa gihapon |gihapon |pa rin |pa din )?tubig|tubig (nay |na |ay |ng )?(wala|walay|walang)|nawalan|nawala (ang )?tubig|dry tap\w*|tuyo|uga ang (gripo|tubig)|putol ang tubig|naputol|hunong ang tubig|nahunong|di lumalabas|hindi lumalabas|dili musulod|dili mogawas|ayaw mogawas|wala pay tubig|wala gyud tubig|water cut|cut off)\b/,
   status: /(?<![a-z])(^(water|tubig)( please| po| na)?$|(is there|any) water|water (in|at|here in) my|may tubig|naa(y)? ?(ba)? tubig|naa bay tubig|duna(y)? ba tubig|duna bay tubig|may water|naay water|water status|status sa tubig|kumusta ang tubig|unsa na ang tubig|ngano walay tubig|bakit walang tubig|why no water|why is there no water)(?![a-z])/,
@@ -84,6 +85,7 @@ const T = {
     noticesNone: (b: string) => `I found no active or upcoming notices for ${b}.`,
     notices: (b: string) => `Notices for ${b}:`,
     quality: 'I can’t tell whether water is safe. I have no approved guidance for water quality, so I won’t guess. If the water looks, smells or tastes unusual, I can prepare a report for the water provider to review.',
+    reportOffer: 'I can help prepare a report. Say “create a report” if you want me to open the draft.',
     draft: (c: string, b: string) => `I can help you report this: ${c}${b ? ` near ${b}` : ''}. Please confirm the exact location on the map, and capture a short five-second video if it is safe to do so. I won’t guess the location from text.`,
     video: 'You can attach one five-second video as supporting evidence. Only record if it is safe: stay back from damaged pipes, flooding and electrical equipment, and avoid filming people. A reviewer will see it with your report.',
     draftNoCat: 'I started a draft. Choose the type of problem, then place the pin on the map.',
@@ -116,6 +118,7 @@ const T = {
     noticesNone: (b: string) => `Walang aktibo o paparating na abiso para sa ${b}.`,
     notices: (b: string) => `Mga abiso para sa ${b}:`,
     quality: 'Hindi ko masasabi kung ligtas ang tubig. Wala akong aprubadong gabay tungkol sa kalidad ng tubig, kaya hindi ako manghuhula. Kung kakaiba ang itsura, amoy o lasa, makapaghahanda ako ng ulat para suriin ng water provider.',
+    reportOffer: 'Matutulungan kitang gumawa ng report. Sabihin ang “gumawa ng report” kung gusto mong buksan ko ang draft.',
     draft: (c: string, b: string) => `Matutulungan kitang i-report ito: ${c}${b ? ` malapit sa ${b}` : ''}. Kumpirmahin ang eksaktong lokasyon sa mapa at kumuha ng maikling limang-segundong video kung ligtas. Hindi ko huhulaan ang lokasyon mula sa teksto.`,
     video: 'Maaari kang maglakip ng isang limang-segundong video bilang suportang ebidensya. Mag-record lang kung ligtas: lumayo sa sirang tubo, baha at kagamitang de-kuryente, at iwasang makuhanan ang mga tao. Makikita ito ng reviewer kasama ng ulat mo.',
     draftNoCat: 'Nagsimula ako ng draft. Piliin ang uri ng problema, saka ilagay ang pin sa mapa.',
@@ -148,6 +151,7 @@ const T = {
     noticesNone: (b: string) => `Walay aktibo o moabot nga pahibalo para sa ${b}.`,
     notices: (b: string) => `Mga pahibalo para sa ${b}:`,
     quality: 'Dili nako masulti kung luwas ba ang tubig. Wala koy aprobadong giya bahin sa kalidad sa tubig, busa dili ko manag-an. Kung lahi ang hitsura, baho o lami sa tubig, makaandam ko og report aron susihon sa water provider.',
+    reportOffer: 'Matabangan tika sa paghimo og report. Ingna ko og “himo og report” kung gusto nimo ablihan nako ang draft.',
     draft: (c: string, b: string) => `Matabangan tika sa pag-report niini: ${c}${b ? ` duol sa ${b}` : ''}. Palihug kumpirmaha ang eksaktong lokasyon sa mapa ug pagkuha og mubo nga lima-ka-segundo nga video kung luwas. Dili nako tagnaon ang lokasyon gikan sa teksto.`,
     video: 'Pwede ka mag-attach og usa ka lima-ka-segundo nga video isip dugang ebidensya. Mag-record lang kung luwas: palayo sa nadaot nga tubo, baha ug de-koryenteng gamit, ug likayi ang pagkuha sa mga tawo. Makita kini sa reviewer uban sa imong report.',
     draftNoCat: 'Nagsugod ko og draft. Pagpili sa matang sa problema, dayon ibutang ang pin sa mapa.',
@@ -341,8 +345,8 @@ function core(input: string, ctx: ChatCtx): ChatReply {
     return { topic: 'report', text, voice: text, place: psgc, cards: dup?.kind === 'notice' ? [{ type: 'notice', id: dup.notice.id }] : undefined, sources: ['Active notices and open reports'] }
   }
 
-  // 2. Report drafting (leak words or explicit report intent)
-  if (RX.leak.test(t) || RX.report.test(t)) {
+  // 2. Start a draft only after a clear request to create or file one.
+  if (RX.reportStart.test(t)) {
     const category = inferCategory(t)
     // No water or low pressure already covered by a notice or an open report: say so now instead of drafting a duplicate.
     const dupArea = mentioned ?? psgc
@@ -368,8 +372,6 @@ function core(input: string, ctx: ChatCtx): ChatReply {
   if (RX.quality.test(t)) {
     return {
       text: tr.quality,
-      actions: [{ id: 'review-report', label: tr.a.review }],
-      draft: { category: 'quality', description: '', suggestedBarangay: mentioned, from: 'chat' },
       sources: ['No approved water-quality guidance is published'],
     }
   }
@@ -379,19 +381,20 @@ function core(input: string, ctx: ChatCtx): ChatReply {
     if (!psgc) return needArea()
     const s = serviceFor(psgc, ctx.now)
     const cards: ChatCard[] = [{ type: 'status', psgc }]
-    const actions: ChatAction[] = [{ id: 'confirm-location', label: tr.a.confirm }, { id: 'record-video', label: tr.a.record }]
-    const draft: Partial<ReportDraft> = { category: RX.pressure.test(t) && !RX.nowater.test(t) ? 'low-pressure' : 'no-water', description: '', suggestedBarangay: psgc, from: 'chat' }
     if (s.notice) {
       const restore = s.notice.restoreBy ? tr.restoreBy(relDayTimeMid(s.notice.restoreBy, ctx.now)) : tr.restoreNone
       cards.push({ type: 'notice', id: s.notice.id })
       const trucks = supplyOutage(psgc) ? ` ${tr.trucks}` : ''
       if (trucks) cards.push({ type: 'ration', psgc })
-      return { topic: 'status', text: tr.notice(name, s.notice.title[ctx.lang], restore) + trucks, voice: statusVoice(ctx.lang, psgc, ctx.now, t), memory: { noticeId: s.notice.id }, followUps: supplyOutage(psgc) ? chipsFor(ctx.lang, 'status') : undefined, cards, actions, draft, sources: [`Notice ${s.notice.id}`, ...sample] }
+      return { topic: 'status', text: tr.notice(name, s.notice.title[ctx.lang], restore) + trucks, voice: statusVoice(ctx.lang, psgc, ctx.now, t), memory: { noticeId: s.notice.id }, followUps: supplyOutage(psgc) ? chipsFor(ctx.lang, 'status') : undefined, cards, sources: [`Notice ${s.notice.id}`, ...sample] }
     }
     let text = s.state === 'supply' && s.current ? tr.supply(name, fmtTime(s.current[1])) : s.state === 'next' && s.next ? tr.next(name, relDayTimeMid(s.next[0], ctx.now)) : tr.none(name)
     if (s.upcoming) text += ` ${tr.upcoming(relDayTimeMid(s.upcoming.startsAt, ctx.now), s.upcoming.title[ctx.lang])}`
-    return { topic: 'status', text, cards, actions, draft, sources: [s.state === 'none' ? `No published notice or schedule for ${name}` : `Supply schedule for ${name}`, ...sample] }
+    return { topic: 'status', text, cards, sources: [s.state === 'none' ? `No published notice or schedule for ${name}` : `Supply schedule for ${name}`, ...sample] }
   }
+
+  // Mentioning a leak or report is not permission to open a report draft.
+  if (RX.leak.test(t) || RX.report.test(t)) return { topic: 'report', text: tr.reportOffer, voice: tr.reportOffer, sources: ['HUTline reporting guide'] }
 
   // 4b. Everyday topics with a water angle (rain, heat, bills, saving, storing, chores, family, work)
   if (kind && !SMALL.has(kind) && kind !== 'far') return converse(kind, input, ctx, psgc, tr)

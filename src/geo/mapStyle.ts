@@ -15,7 +15,7 @@ export const PERF_OPTIONS = { fadeDuration: 0, renderWorldCopies: false, crossSo
 
 export type Theme = 'dark' | 'light'
 const MAP_BG = { dark: '#14171c', light: '#e6e9ec' }
-export const fallbackStyle = (theme: Theme = 'dark'): StyleSpecification => ({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': MAP_BG[theme] } }] })
+export const fallbackStyle = (theme: Theme = 'light'): StyleSpecification => ({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': MAP_BG[theme] } }] })
 
 // Layers that cost frames but add little for picking a problem location.
 const DROP = /^(poi|airport|aerialway|ferry|housenumber|label_other|label_village|waterway_line_label|water_name_line|highway-shield|road_shield|aeroway)/
@@ -57,7 +57,7 @@ export function basemapStyle(theme: Theme): Promise<{ style: StyleSpecification;
 const WORLD = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]
 
 /** City perimeter, dimmed outside area, barangay lines/labels and highlight layers. Safe to call after every style load. */
-export function addBoundaryLayers(map: MLMap, data: BoundaryData, theme: Theme = 'dark') {
+export function addBoundaryLayers(map: MLMap, data: BoundaryData, theme: Theme = 'light') {
   const k = theme === 'dark'
     ? { mask: '#000000', maskO: 0.5, line: '#9fb6cc', lineO: 0.55, hl: '#2fb8ff', hlO: 0.28, hlLine: '#7fd6ff', city: '#5ad6ff', casing: '#2fb8ff', casingO: 0.25, label: '#d6e4f2', halo: '#101317' }
     : { mask: '#0c2033', maskO: 0.2, line: '#41627f', lineO: 0.6, hl: '#1479c9', hlO: 0.22, hlLine: '#0a62a8', city: '#0a62a8', casing: '#ffffff', casingO: 0.9, label: '#16436b', halo: '#ffffff' }
