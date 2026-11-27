@@ -474,7 +474,8 @@ export function respond(input: string, ctxIn: ChatCtx): ChatReply {
   const faq = faqAnswer(t, L)
   if (faq && !/\b(report|reklamo)\b.*\b(leak|tagas)\b/.test(t)) return done({ text: faq, voice: faq, sources: ['HUTline help'] })
 
-  const topicCue = [RX.ration, RX.status, RX.nowater, RX.track, RX.leak, RX.report, RX.quality, RX.pressure].some((r) => r.test(t))
+  // a topic word of its own ('schedule', 'notices') starts that topic; it is not a follow-up about the previous one
+  const topicCue = [RX.ration, RX.status, RX.nowater, RX.track, RX.leak, RX.report, RX.quality, RX.pressure, /(schedule|iskedyul|skedyul|supply windows?)/, /(notices?|announce\w*|abiso|anunsyo|pahibalo)/].some((r) => r.test(t))
   // the frame carried into this turn: purok / day / period survive until the person changes them
   const carry = (): Slots => {
     const fresh = !!slots.all || slots.dayWord === 'week' || slots.attr === 'next'

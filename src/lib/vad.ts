@@ -14,8 +14,8 @@ export interface VadOptions {
 
 const FRAME = 2048
 const SILENCE_MS = 650
-const MAX_MS = 15000
-const MIN_VOICED_MS = 350
+const MAX_MS = 9000
+const MIN_VOICED_MS = 400
 
 export function encodeWav(chunks: Float32Array[], inRate: number, outRate = 16000): Blob {
   const total = chunks.reduce((n, c) => n + c.length, 0)
@@ -85,7 +85,11 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
     heardMs += frameMs
     if (!warned && heardMs > 6000 && peak < 0.003) { warned = true; opt.onNoSignal?.() }
     const barge = mode === 'barge'
-    const thr = barge ? Math.max(0.028, echo * 3) : Math.max(0.007, noise * 3)
+    // Background level: follows the quiet parts quickly and creeps up slowly, so a fan or a noisy room is learned and never counts as speech.
+    if (!barge) noise = rms < noise * 1.6 ? noise * 0.9 + rms * 0.1 : noise * 1.003
+    // Speech starts above `on` and only counts as continuing above the lower `off` (hysteresis), so the end of a sentence is found.
+    const on = barge ? Math.max(0.028, echo * 3) : Math.max(0.012, noise * 3.5)
+    const thr = seg ? (barge ? on * 0.6 : Math.max(0.008, noise * 2.2)) : on
     const needFrames = barge ? 3 : 2
     if (!seg) {
       pre.push(x)
@@ -93,7 +97,7 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
       if (rms > thr) {
         loud++
         if (loud >= needFrames) { seg = [...pre]; silent = 0; voicedMs = frameMs * needFrames; opt.onSpeechStart?.(barge) }
-      } else { loud = 0; if (barge) echo = echo * 0.95 + rms * 0.05; else noise = noise * 0.96 + rms * 0.04 }
+      } else { loud = 0; if (barge) echo = echo * 0.95 + rms * 0.05 }
       return
     }
     seg.push(x)
