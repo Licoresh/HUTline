@@ -22,6 +22,8 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
   const [live, setLive] = useState(false)
   const [wakeArmed, setWakeArmed] = useState(false)
   const [level, setLevel] = useState(0)
+  /** The sentence HUTTIE is reading right now (for the live subtitle); '' when it is not speaking. */
+  const [reading, setReading] = useState('')
   /** How open HUTTIE's mouth is (0 to 1) while speaking; -1 when the voice can't be measured (the mouth then moves on its own). */
   const [mouth, setMouth] = useState(0)
   const rec = useRef<SpeechRec | null>(null)
@@ -67,6 +69,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
 
   const stopSpeech = useCallback(() => {
     ducked.current = false
+    setReading('')
     speaking.current = false; tok.current++
     play.current?.stop(); play.current = null
     setMouth(0)
@@ -84,24 +87,29 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     stopSpeech()
     spoken.current = text
     const id = ++tok.current
-    const done = () => { if (id !== tok.current) return; speaking.current = false; play.current = null; finishMouth(); resume() }
+    const done = () => { if (id !== tok.current) return; speaking.current = false; play.current = null; setReading(''); finishMouth(); resume() }
+    const sentences = text.replace(/\s*\n+\s*/g, '. ').split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean)
     const onStart = () => { if (id === tok.current) { speaking.current = true; setState('speaking') } }
     const finishMouth = () => setMouth(0)
     const browserSpeak = () => {
       if (!speechOutSupported()) { done(); return }
-      const u = new SpeechSynthesisUtterance(speakable(text))
       const v = pickVoice(l)
-      if (v) { u.voice = v; u.lang = v.lang } else u.lang = RECOG_LANG[l]
-      u.rate = 1; u.pitch = 1.05
-      u.onstart = () => { onStart(); setMouth(-1) }; u.onend = done; u.onerror = done
-      window.speechSynthesis.speak(u)
+      // one utterance a sentence, so the subtitle can follow what is being read
+      sentences.forEach((show, k) => {
+        const u = new SpeechSynthesisUtterance(speakable(show))
+        if (v) { u.voice = v; u.lang = v.lang } else u.lang = RECOG_LANG[l]
+        u.rate = 1; u.pitch = 1.05
+        u.onstart = () => { if (id === tok.current) setReading(show); if (k === 0) { onStart(); setMouth(-1) } }
+        if (k === sentences.length - 1) { u.onend = done; u.onerror = done } else u.onerror = done
+        window.speechSynthesis.speak(u)
+      })
     }
     speaking.current = true
     // With the local engine the microphone stays open so talking over HUTTIE interrupts it; otherwise listening pauses.
     if (vad.current && mode.current === 'live' && useServerStt()) { stopBrowserRec(); vad.current.setMode('barge'); vad.current.setPaused(false) } else pauseListening()
     setState('speaking')
     if (serverRef.current.tts.includes(l)) {
-      play.current = playVoice(speakableLocal(text, l), l, { onStart, onEnd: done, onLevel: (l) => { setMouth(l); vad.current?.setPlayback(l) }, onError: () => { play.current = null; browserSpeak() } })
+      play.current = playVoice(sentences.map((show) => ({ show, say: speakableLocal(show, l) })).filter((x) => x.say.trim()), l, { onStart, onEnd: done, onSentence: (show) => { if (id === tok.current) setReading(show) }, onLevel: (l) => { setMouth(l); vad.current?.setPlayback(l) }, onError: () => { play.current = null; browserSpeak() } })
     } else browserSpeak()
   }, [pauseListening, resume, stopBrowserRec, stopSpeech])
 
@@ -117,7 +125,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     const m = mode.current
     if (m === 'off' || (speaking.current && !ducked.current)) return
     vad.current?.setPaused(true)
-    if (m === 'live') { setState('thinking'); setInterim('…') }
+    if (m === 'live') setState('thinking')
     let text = ''
     try {
       text = fixSpeech(repairPlaces(await transcribe(wav, 'auto', langRef.current)))
@@ -156,7 +164,6 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
       onLevel: (v) => setLevel(v),
       onSpeechStart: (barge) => {
         if (barge) { duck(true); vad.current?.setMode('listen'); setState('listening') } // talking over HUTTIE turns it down at once; it stops if that was speech
-        if (mode.current === 'live') setInterim('…')
       },
       onSegment: (wav) => { void handleSegment(wav) },
       onSpeechEnd: (kept) => { if (!kept && ducked.current) { duck(false); vad.current?.setMode('barge'); setState('speaking') } },
@@ -255,7 +262,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
   useEffect(() => { tryLang.current = RECOG_LANG[lang] }, [lang])
 
   return {
-    state, interim, error, live, wakeArmed, level, mouth, muted: state === 'paused',
+    state, interim, error, live, wakeArmed, level, mouth, reading, muted: state === 'paused',
     engine: server.stt && !serverBroken.current ? ('local' as const) : ('browser' as const),
     supportedIn: server.stt || speechInSupported(),
     supportedOut: server.tts.length > 0 || speechOutSupported(),

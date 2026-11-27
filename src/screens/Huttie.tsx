@@ -229,7 +229,7 @@ export function Huttie() {
       </div>
       {voiceOpen && (
         <VoiceMode
-          state={voice.state} interim={voice.interim} question={lastYou?.text} answer={lastHut?.text} error={voice.error}
+          state={voice.state} interim={voice.interim} question={lastYou?.text} answer={lastHut?.text} reading={voice.reading} error={voice.error}
           lang={s.lang} speechOut={voice.supportedOut} engine={voice.engine} level={voice.level} mouth={voice.mouth}
           needsServer={!server.tts.length && (s.lang !== 'en' || replyLang !== 'en')}
           draft={draftActive ? s.draft : null} locating={locating}
