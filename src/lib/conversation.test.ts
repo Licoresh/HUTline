@@ -137,3 +137,21 @@ describe('details are never the request', () => {
     expect(out[0].draft?.description).toBe('')
   })
 })
+
+describe('details and pinning on a draft', () => {
+  it('uses only what follows "detail is"', async () => {
+    const { detailText } = await import('./chat')
+    expect(detailText('from here put a detail about water interruption and the problem is water interruption')).toBe('Water interruption')
+    expect(detailText('the detail is the pipe is cracked near the chapel')).toBe('The pipe is cracked near the chapel')
+    expect(detailText('for the details: no water since morning')).toBe('No water since morning')
+    expect(detailText('create me a report about a leak')).toBe('')
+  })
+  it('puts the detail on the open draft and opens the map at the named barangay', () => {
+    const { out } = talk(['pinpoint it in barangay Suarez for the location'], { draftActive: true })
+    expect(out[0].command).toBe('open-map')
+    expect(out[0].draftPatch?.suggestedBarangay).toBeTruthy()
+    const d = talk(['the detail is the pipe is cracked'], { draftActive: true }).out[0]
+    expect(d.draftPatch?.description).toBe('The pipe is cracked')
+    expect(d.command).toBeUndefined()
+  })
+})

@@ -174,7 +174,8 @@ EN_VOICE = os.environ.get("HUTLINE_TTS_EN_VOICE", "af_heart")
 # Optional cloud engine (Microsoft Edge neural voices, via edge-tts): HUTLINE_TTS_FIL=edge and/or HUTLINE_TTS_CEB=edge.
 # Cebuano text is read by the Filipino voice. The answer text is sent to Microsoft. Falls back to the offline MMS voices when offline.
 EDGE_VOICE = os.environ.get("HUTLINE_TTS_EDGE_VOICE", "fil-PH-BlessicaNeural")
-_edge = lambda lang: os.environ.get(f"HUTLINE_TTS_{lang.upper()}", "").lower() == "edge"
+# Filipino and Bisaya are read by a female neural voice (Blessica) by default. Set HUTLINE_TTS_FIL=local / HUTLINE_TTS_CEB=local to stay fully offline.
+_edge = lambda lang: os.environ.get(f"HUTLINE_TTS_{lang.upper()}", "edge").lower() == "edge"
 _kokoro = None
 
 

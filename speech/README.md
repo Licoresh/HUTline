@@ -96,3 +96,7 @@ npm run speech
 ```
 There is no open-source or free Edge/Azure voice that actually speaks Cebuano; the MMS Cebuano voice is the only one that
 pronounces Bisaya, and it is licensed non-commercial.
+
+## Female Filipino and Bisaya voice (default)
+
+Filipino and Bisaya answers are read by the Microsoft Edge neural voice `fil-PH-BlessicaNeural` (female); Bisaya text is read with the Filipino voice. The text of each answer is sent to Microsoft's speech service, and the audio comes back. If it is unreachable the offline MMS voices are used instead. To stay fully offline set `HUTLINE_TTS_FIL=local` and `HUTLINE_TTS_CEB=local` before `npm run speech`.
