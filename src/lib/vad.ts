@@ -57,6 +57,7 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
   let paused = false
   let mode: 'listen' | 'barge' = 'listen'
   let noise = 0.004
+  let echo = 0.012 // how loud HUTTIE's own voice comes back into the microphone while it speaks
   let heardMs = 0
   let peak = 0
   let warned = false
@@ -84,15 +85,15 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
     heardMs += frameMs
     if (!warned && heardMs > 6000 && peak < 0.003) { warned = true; opt.onNoSignal?.() }
     const barge = mode === 'barge'
-    const thr = barge ? Math.max(0.05, noise * 10) : Math.max(0.007, noise * 3)
-    const needFrames = barge ? 4 : 2
+    const thr = barge ? Math.max(0.028, echo * 3) : Math.max(0.007, noise * 3)
+    const needFrames = barge ? 3 : 2
     if (!seg) {
       pre.push(x)
       if (pre.length > 10) pre.shift()
       if (rms > thr) {
         loud++
         if (loud >= needFrames) { seg = [...pre]; silent = 0; voicedMs = frameMs * needFrames; opt.onSpeechStart?.(barge) }
-      } else { loud = 0; if (!barge) noise = noise * 0.96 + rms * 0.04 }
+      } else { loud = 0; if (barge) echo = echo * 0.95 + rms * 0.05; else noise = noise * 0.96 + rms * 0.04 }
       return
     }
     seg.push(x)
