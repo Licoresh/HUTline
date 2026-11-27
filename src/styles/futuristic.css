@@ -894,3 +894,19 @@ button.fstep__btn:hover .fstep__l { color: var(--c-teal-700); text-decoration: u
 /* live subtitle: the sentence being read, from its first words */
 .vmode__sub { align-items: center; }
 .vmode__sub > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+
+/* Water Pulse: the drops fall into a real body of water, so the rain and the water are one effect */
+.pulse__rain { bottom: 20px; border-radius: inherit; } /* the column ends at the waterline: drops land there and ring out on the surface */
+.pulse__waves { height: 34px; }
+.pulse__wave { height: 30px; color: color-mix(in srgb, var(--accent) 42%, var(--c-surface)); opacity: 0.95; filter: drop-shadow(0 -1px 0 rgb(255 255 255 / 0.55)); }
+.pulse__wave--back { height: 34px; color: color-mix(in srgb, var(--accent) 62%, var(--c-surface)); opacity: 0.5; filter: none; }
+.pulse__waves::after { content: ''; position: absolute; inset: 14px 0 0; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent) 22%, transparent)); pointer-events: none; }
+.rdrop__ring { bottom: 5px; border-color: color-mix(in srgb, var(--accent) 80%, #fff); }
+.pulse { --water: #2f9bff; }
+.pulse__wave { color: color-mix(in srgb, var(--water) 55%, var(--c-surface)); }
+.pulse__wave--back { color: color-mix(in srgb, var(--water) 75%, var(--c-surface)); }
+.pulse__waves::after { background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--water) 30%, transparent)); }
+.rdrop__ring { border-color: color-mix(in srgb, var(--water) 85%, #fff); }
+.pulse__rain { opacity: 0.9; }
+.rdrop__fall::before { background: linear-gradient(to top, color-mix(in srgb, var(--water) 60%, transparent), transparent); }
+.rdrop__fall::after { background: radial-gradient(circle at 35% 30%, #ffffff 0 18%, rgb(255 255 255 / 0.5) 40%, color-mix(in srgb, var(--water) 85%, transparent) 100%); box-shadow: 0 0 6px color-mix(in srgb, var(--water) 60%, transparent); }
