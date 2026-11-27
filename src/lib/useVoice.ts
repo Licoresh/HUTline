@@ -90,7 +90,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     if (vad.current && mode.current === 'live' && useServerStt()) { stopBrowserRec(); vad.current.setMode('barge'); vad.current.setPaused(false) } else pauseListening()
     setState('speaking')
     if (serverRef.current.tts.includes(l)) {
-      play.current = playVoice(speakableLocal(text, l), l, { onStart, onEnd: done, onLevel: setMouth, onError: () => { play.current = null; browserSpeak() } })
+      play.current = playVoice(speakableLocal(text, l), l, { onStart, onEnd: done, onLevel: (l) => { setMouth(l); vad.current?.setPlayback(l) }, onError: () => { play.current = null; browserSpeak() } })
     } else browserSpeak()
   }, [pauseListening, resume, stopBrowserRec, stopSpeech])
 

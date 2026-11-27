@@ -3,7 +3,7 @@
  * just before (so the first syllable isn't lost), and hands over a 16 kHz mono WAV after about a second of silence.
  * Audio stays in the browser until the app sends it to the local speech server.
  */
-export interface VadHandle { stop(): void; setPaused(paused: boolean): void; /** 'barge' listens for someone talking over HUTTIE, with a stricter threshold so its own voice doesn't count. */ setMode(mode: 'listen' | 'barge'): void }
+export interface VadHandle { stop(): void; setPaused(paused: boolean): void; /** 'barge' listens for someone talking over HUTTIE, with a stricter threshold so its own voice doesn't count. */ setMode(mode: 'listen' | 'barge'): void; /** How loud HUTTIE is right now (0 to 1), so its own voice coming back into the microphone can be told apart from the person. */ setPlayback(level: number): void }
 export interface VadOptions {
   onSegment: (wav: Blob) => void
   onLevel?: (level: number) => void
@@ -12,7 +12,7 @@ export interface VadOptions {
   onNoSignal?: () => void
 }
 
-const FRAME = 2048
+const FRAME = 1024 // about 21 ms a frame: talking over HUTTIE is noticed within roughly 50 ms
 const SILENCE_MS = 650
 const MAX_MS = 9000
 const MIN_VOICED_MS = 400
@@ -58,6 +58,9 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
   let mode: 'listen' | 'barge' = 'listen'
   let noise = 0.004
   let echo = 0.012 // how loud HUTTIE's own voice comes back into the microphone while it speaks
+  let play = 0 // HUTTIE's current output level
+  let grace = 0 // ms after HUTTIE starts a sentence in which the microphone only learns the echo and never interrupts
+  let coupling = 0.3 // microphone level per unit of output level when only HUTTIE is speaking
   let heardMs = 0
   let peak = 0
   let warned = false
@@ -88,16 +91,26 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
     // Background level: follows the quiet parts quickly and creeps up slowly, so a fan or a noisy room is learned and never counts as speech.
     if (!barge) noise = rms < noise * 1.6 ? noise * 0.9 + rms * 0.1 : noise * 1.003
     // Speech starts above `on` and only counts as continuing above the lower `off` (hysteresis), so the end of a sentence is found.
-    const on = barge ? Math.max(0.02, echo * 2.6) : Math.max(0.012, noise * 3.5)
+    // While HUTTIE speaks, what the microphone should hear from the speaker is coupling x output level; the person is something louder than that.
+    const expected = coupling * play
+    const on = barge ? Math.max(0.012, expected * 1.8 + 0.008, play < 0.03 ? echo * 2 : 0) : Math.max(0.012, noise * 3.5)
     const thr = seg ? (barge ? on * 0.6 : Math.max(0.008, noise * 2.2)) : on
     const needFrames = 2
+    ;(window as unknown as { __vad?: unknown }).__vad = { mode, rms: +rms.toFixed(4), thr: +thr.toFixed(4), play: +play.toFixed(3), coupling: +coupling.toFixed(3), grace: Math.round(grace), seg: !!seg } // live readout for tuning
     if (!seg) {
       pre.push(x)
-      if (pre.length > 10) pre.shift()
-      if (rms > thr) {
+      if (pre.length > 20) pre.shift()
+      if (barge && grace > 0) grace -= frameMs
+      if (rms > thr && !(barge && grace > 0)) {
         loud++
         if (loud >= needFrames) { seg = [...pre]; silent = 0; voicedMs = frameMs * needFrames; opt.onSpeechStart?.(barge) }
-      } else { loud = 0; if (barge) echo = echo * 0.95 + rms * 0.05 }
+      } else {
+        loud = 0
+        if (barge) {
+          echo = echo * 0.95 + rms * 0.05
+          if (play > 0.05) { const r = rms / play; coupling = r < coupling ? coupling * 0.8 + r * 0.2 : coupling * 0.995 + r * 0.005 } // follows the echo down fast, up slowly
+        }
+      }
       return
     }
     seg.push(x)
@@ -107,7 +120,8 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
 
   return {
     // Switching from interrupting to listening keeps the sentence already being said, so its first words are not lost.
-    setMode: (m) => { if (m === 'listen' && mode === 'barge' && seg) { mode = m; silent = 0; return } mode = m; seg = null; pre = []; loud = 0; silent = 0; voicedMs = 0 },
+    setPlayback: (l) => { if (l > 0.05 && play <= 0.05) grace = 250; play = l },
+    setMode: (m) => { if (m === 'barge' && mode !== 'barge') grace = 450; if (m === 'listen' && mode === 'barge' && seg) { mode = m; silent = 0; return } mode = m; seg = null; pre = []; loud = 0; silent = 0; voicedMs = 0 },
     setPaused: (p) => { paused = p; if (p) { seg = null; pre = []; loud = 0; silent = 0; voicedMs = 0; opt.onLevel?.(0) } },
     stop: () => {
       paused = true
