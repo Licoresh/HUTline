@@ -127,3 +127,13 @@ describe('report draft text', () => {
     expect(voice(out[0])).toMatch(/already a notice for Tibanga/)
   })
 })
+
+describe('details are never the request', () => {
+  it('leaves the details empty when no problem was named', async () => {
+    const { problemText } = await import('./chat')
+    expect(problemText('show me the draft')).toBe('')
+    expect(problemText('create me a report')).toBe('')
+    const { out } = talk(['create me a report'])
+    expect(out[0].draft?.description).toBe('')
+  })
+})

@@ -32,7 +32,7 @@ export function Huttie() {
   // Fresh conversation every visit: keeps the thread short and responses fast.
   useEffect(() => { alive.current = true; return () => { alive.current = false; window.clearTimeout(sleepTimer.current); resetChat() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const draftActive = !!(s.draft.category || s.draft.description)
+  const draftActive = !!(s.draft.category || s.draft.description || s.draft.from === 'chat')
   const env = () => ({ draftActive, lang: s.lang, areaPsgc: s.areaPsgc, signedIn: s.user === 'resident', reports: visibleReports, now: Date.now() })
   const ctx = () => ({ ...env(), lastTopic: conv.current.lastTopic, lastPsgc: conv.current.lastPsgc, memory: conv.current.memory })
   const remember = (v: string) => { conv.current = { ...conv.current, memory: { ...conv.current.memory, voice: v } } }

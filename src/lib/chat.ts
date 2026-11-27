@@ -160,11 +160,11 @@ const T = {
  */
 export function problemText(input: string): string {
   let s = input.trim()
-  s = s.replace(/^(?:(?:hey|hi|hello|ok(?:ay)?|please|pls|huttie|hutti)[\s,]+)*(?:(?:can|could|would|will)\s+(?:you|u)\s+|i\s+(?:want|need|would like)\s+to\s+|i'd like to\s+|help me\s+|let'?s\s+)?(?:please\s+)?(?:(?:create|make|prepare|file|start|draft|write|submit|send|open|i-?report)\s+)?(?:me\s+|us\s+)?(?:(?:a|an|the|my)\s+)?(?:new\s+)?(?:report|reklamo|complaint)?(?:\s+draft)?\s*(?:about|for|of|on|regarding|that|:|-)?\s*/i, '')
+  s = s.replace(/^(?:(?:hey|hi|hello|ok(?:ay)?|please|pls|huttie|hutti)[\s,]+)*(?:(?:can|could|would|will)\s+(?:you|u)\s+|i\s+(?:want|need|would like)\s+to\s+|i'd like to\s+|help me\s+|let'?s\s+)?(?:please\s+)?(?:(?:create|make|prepare|file|start|draft|write|submit|send|open|show|see|view|read|check|continue|i-?report)\s+)?(?:me\s+|us\s+)?(?:(?:a|an|the|my)\s+)?(?:new\s+)?(?:report|reklamo|complaint)?(?:\s+draft)?\s*(?:about|for|of|on|regarding|that|:|-)?\s*/i, '')
   s = s.replace(/[\s,.]*(?:and\s+)?(?:please\s+)?(?:report|i-?report|create|make)(?:\s+(?:it|this|that))?(?:\s+for me)?[\s.!]*$/i, '')
   s = s.replace(/[\s,.]*\b(?:here|now|right now|today|please|pls)\b[\s.!]*$/i, '')
   s = s.replace(/^(?:a|an|the)\s+/i, '').replace(/^[\s,.:;-]+|[\s,.]+$/g, '')
-  if (s.length < 3 || /^(?:(?:the|this|that|my|an?|it)\s+)?(?:issue|problem|concern|thing|one|it|this|that)$/i.test(s)) return ''
+  if (s.length < 3 || /^(?:(?:the|this|that|my|an?|it)\s+)?(?:issue|problem|concern|thing|one|it|this|that|draft|report|form)$/i.test(s)) return ''
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
@@ -297,7 +297,7 @@ function core(input: string, ctx: ChatCtx): ChatReply {
       const msg = dupVoice(ctx.lang, early, brgyName(dupArea!))
       return { topic: 'report', text: msg, voice: msg, place: dupArea, cards: early.kind === 'notice' ? [{ type: 'notice', id: early.notice.id }] : undefined, sources: ['Active notices and open reports'] }
     }
-    const draft: Partial<ReportDraft> = { category, description: problemText(input).slice(0, 280), suggestedBarangay: mentioned, from: 'chat' }
+    const draft: Partial<ReportDraft> = { category, description: category ? problemText(input).slice(0, 280) : '', suggestedBarangay: mentioned, from: 'chat' } // no recognised problem: never copy the request into the details
     return {
       topic: 'report',
       voice: category ? sc.draftSaid(catLabel(category), mentioned ? brgyName(mentioned) : '') : tr.draftNoCat,
