@@ -63,6 +63,25 @@ if _cublas.exists():
     os.environ["PATH"] = str(_cublas) + os.pathsep + os.environ["PATH"]
 
 
+_last_use = time.time()
+IDLE_UNLOAD_S = int(os.environ.get("HUTLINE_IDLE_UNLOAD_S", "600"))
+
+
+def _touch() -> None:
+    global _last_use
+    _last_use = time.time()
+
+
+def _idle_watch() -> None:
+    """Frees the big model's video memory after a quiet spell; it reloads (a few seconds) on the next sentence."""
+    import gc
+    while True:
+        time.sleep(60)
+        if "ceb" in _stt and time.time() - _last_use > IDLE_UNLOAD_S:
+            _stt.pop("ceb", None)
+            gc.collect()
+
+
 def stt_model(kind: str = "base"):
     """'base' = English (CPU). 'ceb' = Bisaya and Tagalog (GPU). Falls back to base if the big model can't run on this machine."""
     global _ceb_broken
@@ -156,19 +175,23 @@ def _transcribe(data: bytes, lang: str, hint: str = "") -> dict:
         score = sum(x.avg_logprob for x in segs) / len(segs) if segs else -9.0
         return text, score
 
+    # Quiet microphones: bring the level up so the model hears the same thing a louder microphone would.
+    peak = float(np.max(np.abs(audio))) or 1.0
+    audio = (audio * min(0.9 / peak, 20.0)).astype(np.float32)
+
     big = stt_model("ceb")
     if big is _stt.get("ceb"):
-        # One GPU model for every language (about 0.3 s a pass). Forcing Tagalog on English speech garbles it and forcing English
-        # on Bisaya does the same, so when the language is unclear both are decoded and the more confident one is kept.
-        if lang == "en":
-            text, _ = run(big, "en", PROMPT["en"]); used = "en"
-        elif lang in ("fil", "ceb"):
-            text, _ = run(big, "tl", PROMPT[lang]); used = lang
-        else:
-            et, es = run(big, "en", PROMPT["en"])
-            tt, ts = run(big, "tl", PROMPT["ceb"])
-            bias = 0.15 if hint == "en" else -0.05 if hint in ("fil", "ceb") else 0.0
-            (text, used) = (et, "en") if es + bias >= ts else (tt, "ceb")
+        _touch()
+        # One pass in the language the person set (their app language). A second pass in the other language only runs when the first
+        # was unsure, so most sentences cost one decode. English is Whisper's strength, Bisaya/Tagalog use the Tagalog setting.
+        first = "en" if lang in ("en", "auto") and hint in ("", "en") else "tl"
+        text, score = run(big, first, PROMPT["en"] if first == "en" else PROMPT["ceb" if hint != "fil" else "fil"])
+        used = "en" if first == "en" else (hint if hint in ("fil", "ceb") else "ceb")
+        if lang == "auto" and (not text or score < -0.85):
+            other = "tl" if first == "en" else "en"
+            t2, s2 = run(big, other, PROMPT["en"] if other == "en" else PROMPT["ceb"])
+            if t2 and s2 > score + 0.05:
+                text, used = t2, ("en" if other == "en" else (hint if hint in ("fil", "ceb") else "ceb"))
         return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": used}
 
     # No GPU: the small base model only knows English well, so choose between it and the Tagalog setting.
@@ -273,6 +296,7 @@ def tts(body: TTSBody):
 def _warm():
     import threading
     threading.Thread(target=lambda: stt_model("ceb"), daemon=True).start()
+    threading.Thread(target=_idle_watch, daemon=True).start()
 
 
 if __name__ == "__main__":
