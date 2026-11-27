@@ -84,3 +84,30 @@ describe('follow-up questions use the conversation', () => {
     expect(voice(out[2])).toMatch(/five-second/)
   })
 })
+
+describe('HUTTIE spots duplicate reports', () => {
+  it('does not draft a no-water report while a notice already covers the barangay', () => {
+    const { out } = talk(['report no water in Tibanga'])
+    expect(out[0].draft).toBeUndefined()
+    expect(voice(out[0])).toMatch(/already a notice for Tibanga/)
+    expect(out[0].cards).toEqual([{ type: 'notice', id: expect.any(String) }])
+  })
+  it('still drafts a different problem, like a burst pipe', () => {
+    const { out } = talk(['there is a burst pipe, report it'])
+    expect(out[0].draft?.category).toBe('leak')
+  })
+  it('answers "has anyone reported a leak?" from open reports, and asks for the spot', () => {
+    const { out } = talk(['has anyone reported a leak here?'])
+    expect(voice(out[0])).toMatch(/open leak or burst pipe report/)
+    expect(voice(out[0])).toMatch(/neighbour/)
+    expect(voice(out[0])).toMatch(/same spot/)
+  })
+  it('says so plainly when nothing matches', () => {
+    const { out } = talk(['has anyone reported low pressure in Suarez?'])
+    expect(voice(out[0])).toMatch(/can’t see an open/)
+  })
+  it('answers in Bisaya', () => {
+    const { out } = talk(['naay nag report na sa leak diri?'])
+    expect(voice(out[0])).toMatch(/report/)
+  })
+})

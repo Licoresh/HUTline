@@ -52,7 +52,7 @@ export function Huttie() {
   const voiceRef = useRef<ReturnType<typeof useVoice> | null>(null)
   const voice = useVoice({
     lang: s.lang,
-    server,
+    server, onServer: setServer,
     onUtterance: (t) => { fromVoice.current = true; sendRef.current(t) },
     // "Hey HUTTIE …" opens the voice conversation; a question said with it is answered straight away
     onWake: (command) => {
@@ -64,7 +64,7 @@ export function Huttie() {
     },
   })
   voiceRef.current = voice
-  const openVoice = () => { setVoiceOpen(true); voice.startLive(); void checkServer().then(setServer) }
+  const openVoice = () => { setVoiceOpen(true); void voice.startLive() }
   const closeVoice = () => { voice.endLive(); setVoiceOpen(false); setDraftOpen(false) }
   const dupNow = s.draft.location ? checkDuplicate() : null
   const dupInfo = dupNow ? { title: dupNow.kind === 'notice' ? 'Already announced' : dupNow.kind === 'mine' ? 'You already reported this' : 'A neighbour already reported this', text: dupNow.kind === 'notice' ? dupNow.notice.title[s.lang] : dupNow.kind === 'mine' ? `${dupNow.report.ref} is still open.` : 'A similar report nearby is still open.' } : null

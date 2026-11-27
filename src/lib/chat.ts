@@ -3,8 +3,10 @@ import { ANNOUNCEMENTS, BARANGAYS, SAMPLE_NOTE, annById, brgyName, catLabel, has
 import { fmtTime, relDayTime, relDayTimeMid } from './time'
 import { detectLang, fuzzyBarangay, lingo, norm } from './lingo'
 import { GREETING, SMALL, VOICE, detectKind, periodOf, pick, type Kind, type Voice } from './chitchat'
-import { noticesVoice, rationAnswer, reportVoice, scripts, statusVoice, supplyAnswer, type Memory } from './script'
+import { dupAnswer, dupVoice, noticesVoice, rationAnswer, reportVoice, scripts, statusVoice, supplyAnswer, type Memory } from './script'
 import { isElliptical, parseSlots, type Slots } from './understand'
+import { COMMUNITY_REPORTS } from '../data/sample'
+import { areaDuplicate } from './dedupe'
 import { chipsFor, faqAnswer, lastQuestionVoice, noticeQA, rationQA, recapVoice, reportQA, statusQA, supplyQA, type QA } from './qa'
 
 export type Topic = 'howto' | 'report' | 'status' | 'schedule' | 'ration' | 'notices'
@@ -31,6 +33,7 @@ const RX = {
   ref: /\bhut [a-z0-9]{6}\b/,
   track: /\b(track|nareport ko na|nareport na|na report ko|gi ?report nako|gireport na|nakareport|my reports?|status of my|status ng report|report ko|ako(ng)? report|akong report|giunsa na ang report|asa na (ang )?(akong )?report|kumusta ang report|unsa na (ang )?(akong )?report|nasaan na ang report)\b/,
   leak: /\b(leak\w*|tagas|tulo|nagtulo|tumutulo|tinulo|burst|sabog|basag|pumutok|nabuak|buak|nag ?buak|butas|nadaot nga tubo|nag ?agas|agas|lagas|bumubuhos|nag ?bukal|bukal|pumapatak)\b/,
+  dup: /\b(duplicate|duplicated|doble|already (?:reported|there|made)|someone (?:reported|already)|anyone (?:reported|else)|has anyone|did anyone|any report|same report|nag ?report na|naay nag ?report|may nag ?report|nareport na|gi ?report na|naa na bay report|may report na ba)\b/,
   report: /\b(report|ireport|i report|complain\w*|reklamo|ireklamo|ipasabot|isumbong|sumbong|ipaalam|ipahibalo|pahibalo sa problema|mag ?report)\b/,
   quality: /\b(dirty|brown|muddy|smell\w*|amoy|baho|mabaho|lami|duga|burak|marumi|maputik|kulay|safe to drink|inom|mainom|potable|inumin|mahugaw|hugaw|labong|daok|maulap|cloudy|kolor|may kulay|lahi ang lami)\b/,
   nowater: /\b(no water|walang tubig|walay tubig|wala(ng|y)? (na |nay |ng |ang |ra |gyud |kami |mi |sa |pa |pay |pa gihapon |gihapon |pa rin |pa din )?tubig|tubig (nay |na |ay |ng )?(wala|walay|walang)|nawalan|nawala (ang )?tubig|dry tap\w*|tuyo|uga ang (gripo|tubig)|putol ang tubig|naputol|hunong ang tubig|nahunong|di lumalabas|hindi lumalabas|dili musulod|dili mogawas|ayaw mogawas|wala pay tubig|wala gyud tubig|water cut|cut off)\b/,
@@ -260,9 +263,26 @@ function core(input: string, ctx: ChatCtx): ChatReply {
     return { text: tr.video, actions: [{ id: 'record-video', label: tr.a.record }], sources: ['HUTline evidence guidance'] }
   }
 
+  // 1c. Duplicate awareness: "has anyone reported this?" and "is this report a duplicate?"
+  if (RX.dup.test(t)) {
+    if (!psgc) return needArea()
+    const category = inferCategory(t)
+    const o = { mine: ctx.reports, community: COMMUNITY_REPORTS, now: ctx.now }
+    const dup = category ? areaDuplicate(category, psgc, o) : null
+    const text = dupAnswer(ctx.lang, psgc, category, o, dup)
+    return { topic: 'report', text, voice: text, place: psgc, cards: dup?.kind === 'notice' ? [{ type: 'notice', id: dup.notice.id }] : undefined, sources: ['Active notices and open reports'] }
+  }
+
   // 2. Report drafting (leak words or explicit report intent)
   if (RX.leak.test(t) || RX.report.test(t)) {
     const category = inferCategory(t)
+    // No water or low pressure already covered by a notice or an open report: say so now instead of drafting a duplicate.
+    const dupArea = mentioned ?? psgc
+    const early = category && dupArea ? areaDuplicate(category, dupArea, { mine: ctx.reports, community: COMMUNITY_REPORTS, now: ctx.now }) : null
+    if (early) {
+      const msg = dupVoice(ctx.lang, early, brgyName(dupArea!))
+      return { topic: 'report', text: msg, voice: msg, place: dupArea, cards: early.kind === 'notice' ? [{ type: 'notice', id: early.notice.id }] : undefined, sources: ['Active notices and open reports'] }
+    }
     const draft: Partial<ReportDraft> = { category, description: input.trim().slice(0, 280), suggestedBarangay: mentioned, from: 'chat' }
     return {
       topic: 'report',

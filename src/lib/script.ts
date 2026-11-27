@@ -1,7 +1,8 @@
 import type { Lang, Report } from '../types'
 import { ANNOUNCEMENTS, STATUS_LABEL, annById, brgyName, catLabel, hasSchedule, nextRationTrip, noticesFor, phaseOf, rationFor, serviceFor, supplyOutage, windowsOn, type RationRow } from '../data/sample'
 import { fmtDayTime, fmtTime, relDayTimeMid } from './time'
-import type { Duplicate } from './dedupe'
+import { AREA_WIDE, openReportsIn, type Duplicate } from './dedupe'
+import type { Category, PublicReport } from '../types'
 
 /**
  * Full spoken answers. A card on screen shows the details; these scripts say them out loud (HUTTIE reads on until interrupted).
@@ -325,6 +326,42 @@ const DUP = {
     community: (b: string, status: string) => `Naay silingan sa ${b} nga nag-report na sa parehas nga problema duol, ug bukas pa kini, kahimtang ${status}. Dili ko maghimo og doble. Kung lahi ang lugar sa imo, pilia ang bag-ong lokasyon.`,
   },
 } as const
+const DUPQ = {
+  en: {
+    none: (b: string, c: string) => `I can’t see an open ${c} report or a notice for ${b} that matches. If you’re affected, go ahead and report it.`,
+    mine: (n: number, c: string, ref: string, st: string) => `You already have ${n === 1 ? 'an open' : n + ' open'} ${c} report: ${ref}, status ${st}.`,
+    comm: (n: number, c: string, b: string) => `${n === 1 ? 'A neighbour has' : n + ' neighbours have'} reported ${c} in ${b} that ${n === 1 ? 'is' : 'are'} still open.`,
+    spot: 'If yours is at the same spot, it would count as a duplicate. Pin the exact place and I’ll check it for you.',
+    area: 'A new report for the same area would be a duplicate.',
+  },
+  fil: {
+    none: (b: string, c: string) => `Wala akong nakikitang bukas na ulat na ${c} o abiso para sa ${b} na tugma. Kung apektado ka, maaari kang mag-ulat.`,
+    mine: (n: number, c: string, ref: string, st: string) => `Mayroon ka nang ${n === 1 ? 'bukas na' : n + ' bukas na'} ulat na ${c}: ${ref}, katayuan ${st}.`,
+    comm: (n: number, c: string, b: string) => `May ${n === 1 ? 'kapitbahay' : n + ' kapitbahay'} na nag-ulat ng ${c} sa ${b} na bukas pa.`,
+    spot: 'Kung nasa parehong lugar ang sa iyo, doble ito. I-pin ang eksaktong lugar at susuriin ko.',
+    area: 'Magiging doble ang bagong ulat para sa parehong lugar.',
+  },
+  ceb: {
+    none: (b: string, c: string) => `Wala koy makita nga bukas nga report nga ${c} o pahibalo para sa ${b} nga motakdo. Kung apektado ka, pwede ka mag-report.`,
+    mine: (n: number, c: string, ref: string, st: string) => `Naa na kay ${n === 1 ? 'bukas nga' : n + ' ka bukas nga'} report nga ${c}: ${ref}, kahimtang ${st}.`,
+    comm: (n: number, c: string, b: string) => `Naay ${n === 1 ? 'silingan' : n + ' ka silingan'} nga nag-report og ${c} sa ${b} nga bukas pa.`,
+    spot: 'Kung parehas ang lugar sa imo, doble kini. I-pin ang eksaktong lugar ug susihon nako.',
+    area: 'Doble ang bag-ong report para sa parehas nga lugar.',
+  },
+} as const
+/** "Has anyone reported this?": notices, your own open reports and neighbours' open reports for one barangay. */
+export function dupAnswer(lang: Lang, psgc: string, category: Category | undefined, o: { mine: Report[]; community: PublicReport[]; now: number }, areaDup: Duplicate | null): string {
+  const b = brgyName(psgc), L = DUPQ[lang], c = category ? catLabel(category).toLowerCase() : ''
+  if (areaDup?.kind === 'notice') return dupVoice(lang, areaDup, b)
+  const open = openReportsIn(psgc, category, o)
+  const parts: string[] = []
+  if (open.mine.length) { const r = open.mine[0]; parts.push(L.mine(open.mine.length, c || catLabel(r.category).toLowerCase(), r.ref.replace('HUT-', 'HUT '), STATUS_LABEL[r.status])) }
+  if (open.community.length) parts.push(L.comm(open.community.length, c || (open.community.length === 1 ? catLabel(open.community[0].category).toLowerCase() : 'problems'), b))
+  if (!parts.length) return L.none(b, c || (lang === 'en' ? 'water' : 'tubig'))
+  parts.push(category && AREA_WIDE.has(category) ? L.area : L.spot)
+  return parts.join(' ')
+}
+
 /** What HUTTIE says when a report would only repeat a notice or an open report. */
 export function dupVoice(lang: Lang, d: Duplicate, barangay: string): string {
   const L = DUP[lang]
