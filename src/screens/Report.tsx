@@ -153,10 +153,19 @@ function EvidenceStep() {
             </section>
           </>
         ) : ev?.kind === 'none' ? (
-          <div className="stack-3">
-            <Banner tone="ok" icon="checkCircle"><b>Continuing without video.</b> Reason: {SKIP_REASONS.find((r) => r.id === ev.skipReason)?.label ?? 'not given'}.</Banner>
-            <SecondaryButton icon="camera" onClick={() => remove()}>Add a video instead</SecondaryButton>
-          </div>
+          <section className="skipcard" aria-labelledby="skip-t">
+            <span className="skipcard__ic"><Icon name="checkCircle" size={30} /></span>
+            <h2 className="h-section" id="skip-t">Continuing without a video</h2>
+            <p className="secondary">Your report can still be sent. The reviewer will see the reason you gave.</p>
+            <dl className="skipcard__reason">
+              <dt>Your reason</dt>
+              <dd>{SKIP_REASONS.find((r) => r.id === ev.skipReason)?.label ?? 'Not given'}</dd>
+            </dl>
+            <div className="skipcard__actions">
+              <SecondaryButton block icon="camera" onClick={() => remove()}>Add a video instead</SecondaryButton>
+              <TertiaryButton onClick={() => setSheet('skip')}>Change reason</TertiaryButton>
+            </div>
+          </section>
         ) : ev ? (
           <div className="evcard">
             <StatusIndicator tone="ok" icon="checkCircle">Video attached</StatusIndicator>
