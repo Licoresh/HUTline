@@ -78,3 +78,19 @@ describe('place names by consonants', () => {
     expect(repairPlaces('what time is the next truck')).toBe('what time is the next truck')
   })
 })
+
+describe('sounds that are not speech', () => {
+  it('treats coughs, barks and hums as nothing to answer', async () => {
+    const { isNoiseText } = await import('./voice')
+    for (const t of ['Hmm.', 'uh', 'Woof woof'.split(' ')[0], 'Bark!', 'a', '...', '']) expect(isNoiseText(t)).toBe(true)
+    for (const t of ['stop', 'wait', 'no', 'purok 5']) expect(isNoiseText(t)).toBe(false)
+  })
+})
+
+describe('only "stop" interrupts HUTTIE', () => {
+  it('accepts the word stop in a short phrase and nothing else', async () => {
+    const { isStopCommand } = await import('./voice')
+    for (const t of ['stop', 'Stop.', 'stop it', 'Huttie stop', 'stop talking please']) expect(isStopCommand(t)).toBe(true)
+    for (const t of ['wait', 'hold on', 'what about tomorrow', 'I said no, so please do not stop me from asking', 'hello', '']) expect(isStopCommand(t)).toBe(false)
+  })
+})
