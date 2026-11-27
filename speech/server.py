@@ -39,11 +39,9 @@ def _barangay_names() -> str:
 
 
 _NAMES = _barangay_names()
-PROMPT = {
-    "en": f"HUTTIE. Barangays of Iligan City: {_NAMES}. Water, no water, supply schedule, ration, water truck, purok, leak, report.",
-    "fil": f"HUTTIE. Mga barangay ng Iligan: {_NAMES}. Tubig, walang tubig, iskedyul, rasyon, trak ng tubig, purok, tagas, ireport.",
-    "ceb": f"HUTTIE. Mga barangay sa Iligan: {_NAMES}. Tubig, walay tubig, iskedyul, rasyon, trak sa tubig, purok, tagas, i-report, naay, unsa, kanus-a.",
-}
+# Whisper copies sentence-like prompts back into its output when the audio is unclear, so only a short list of words is given as hotwords.
+HOTWORDS = f"Purok, HUTTIE, {_NAMES}"
+PROMPT = {"en": None, "fil": None, "ceb": None}
 
 app = FastAPI(title="HUTline speech")
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?", allow_methods=["*"], allow_headers=["*"])
@@ -138,6 +136,9 @@ def health():
     }
 
 
+_ECHO = {"water", "no", "truck", "leak", "report", "supply", "schedule", "ration", "purok", "huttie", "iligan", "city", "barangay", "barangays", "of"}
+
+
 def _tidy(text: str) -> str:
     """Throws away looping output and collapses repeated words, so noise never turns into a long fake sentence."""
     import re
@@ -148,6 +149,8 @@ def _tidy(text: str) -> str:
     if len(words) > 6 and len(text.encode()) / max(1, len(zlib.compress(text.encode()))) > 2.4:
         return ""  # highly repetitive: a hallucination
     text = re.sub(r"(\b[\w'-]+(?:\s+[\w'-]+){0,3}?)(?:\s+\1\b){2,}", r"\1", text, flags=re.I)  # "x x x x" -> "x"
+    if len(words) >= 3 and all(w.strip(".,!?").lower() in _ECHO for w in words):
+        return ""  # the model read the hotwords back instead of the speech
     return text if len(text.split()) <= 60 else ""
 
 
@@ -165,8 +168,8 @@ def _transcribe(data: bytes, lang: str, hint: str = "") -> dict:
     def run(model, code: str, prompt: str):
         # Guards against Whisper's habit of looping ("sa tubig sa tubig ...") on noise or long audio: retry hotter, drop repeats.
         segs, _ = model.transcribe(
-            audio, language=code, initial_prompt=prompt,
-            beam_size=1, vad_filter=True, condition_on_previous_text=False,
+            audio, language=code, initial_prompt=prompt, hotwords=HOTWORDS,
+            beam_size=3, vad_filter=True, condition_on_previous_text=False,
             temperature=[0.0, 0.2], compression_ratio_threshold=2.0, log_prob_threshold=-1.0, no_speech_threshold=0.6,
             repetition_penalty=1.15, no_repeat_ngram_size=4,
         )

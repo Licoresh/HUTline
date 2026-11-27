@@ -103,11 +103,26 @@ const PUROK_NUM: Record<string, number> = {
   four: 4, for: 4, fore: 4, kwatro: 4, cuatro: 4, apat: 4, upat: 4, five: 5, fife: 5, singko: 5, cinco: 5, lima: 5, six: 6, sics: 6, sais: 6, anim: 6, unom: 6,
   seven: 7, siete: 7, pito: 7, eight: 8, ate: 8, walo: 8, nine: 9, siyam: 9, ten: 10, sampu: 10, napulo: 10,
 }
+/**
+ * Repairs what speech recognisers make of "purok" and the numbers said after it: "puroxix", "puroksis" and "proxies" are Purok 6,
+ * "purook", "poo rock" and "pulok" are purok, and number words become digits ("six" -> 6). Used on every spoken sentence.
+ */
+const NUM_WORD: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
+export function fixSpeech(input: string): string {
+  return input
+    // "Purok 6" said as one mangled word
+    .replace(/\b(?:puroks?|purook|purock|purox|puroc|purog|pulok|prox|proxi|proxy)?(?:ix|is|ies|ics|iks|ex|ksis|ksix|xix|xis|six|sis|sics|siks|sex)\b/gi, (m) => (/^(?:puro|purook|purock|purox|puroc|purog|pulok|prox|proxi|proxy)/i.test(m) && /(?:six|sis|sics|siks|sex|xix|xis|ksis|ksix|ies|ix)$/i.test(m) ? 'purok 6' : m))
+    .replace(/\b(?:poo|pu|poor|pur|puh)\s?rock(s?)\b/gi, (_m, s) => `purok${s}`)
+    .replace(/\b(?:purook|purock|puroc|purog|purox|pulok|purroc|pooroc|puruk|perok|pirok)(s?)\b/gi, (_m, s) => `purok${s}`)
+    .replace(/\bproxies\b|\bproxis\b/gi, 'purok 6')
+    .replace(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi, (w) => String(NUM_WORD[w.toLowerCase()]))
+}
+
 const purokNumbers = (s: string) => s.replace(/\b(puroks?)\s+([a-z]+)\b/g, (m, p, w) => (PUROK_NUM[w] ? `${p} ${PUROK_NUM[w]}` : m))
 
 /** Everything the intent matcher sees: lower-case, shortcuts expanded, letters stretched back, typos repaired. */
 export function lingo(input: string): string {
-  let s = purokNumbers(norm(input).replace(/(.)\1{2,}/g, '$1$1')) // "tubiiig" -> "tubiig"; "purok for" -> "purok 4"
+  let s = purokNumbers(norm(fixSpeech(input)).replace(/(.)\1{2,}/g, '$1$1')) // "tubiiig" -> "tubiig"; "purok for" -> "purok 4"
   for (const [rx, to] of PHRASES) s = s.replace(rx, to)
   return s
     .split(' ')
