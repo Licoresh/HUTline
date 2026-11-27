@@ -200,15 +200,16 @@ function Review() {
   const notice = d.location ? serviceFor(d.location.barangayPsgc, now).notice : undefined
   const upcoming = d.location ? noticesFor(d.location.barangayPsgc).filter((a) => phaseOf(a, now) === 'upcoming')[0] : undefined
   const guest = s.user !== 'resident'
-  const ready = !!(d.category && d.location && d.description.trim())
+  const dup = d.category && d.location ? checkDuplicate() : null
+  const ready = !!(d.category && d.location && d.description.trim()) && !dup
 
   const go = async () => {
     if (guest) return push({ name: 'signin' })
     if (!ready || !d.category || !d.location) return
     setErr(undefined)
+    if (checkDuplicate()) return replace({ name: 'report', step: 'duplicate' }) // hard stop: never submit a duplicate
     const chk = revalidateRecord(d.location, boundaries.data) // second validation, right before submit
     if (!chk.ok) return setErr({ reason: chk.reason })
-    if (checkDuplicate()) return replace({ name: 'report', step: 'duplicate' }) // something new may have been published since the draft was started
     setBusy(true)
     const ref = makeRef()
     let ev = d.evidence
@@ -248,7 +249,8 @@ function Review() {
             {(err.reason !== 'data_unavailable' && err.reason !== 'video') && <> <button className="linkbtn" onClick={() => push({ name: 'locate' })}>Change location</button></>}
           </Banner>
         )}
-        {notice && <Banner tone="warn" icon="alert">There’s an active notice for {d.location!.barangayName}: “{notice.title[s.lang]}”. You can still report; the notice may already explain the problem.</Banner>}
+        {dup && <Banner tone="bad" icon="alert" role="alert"><b>This can’t be submitted.</b> {dup.kind === 'notice' ? `A notice already covers it: “${dup.notice.title[s.lang]}”.` : dup.kind === 'mine' ? `You already have an open report for it (${dup.report.ref}).` : 'A neighbour already reported the same problem nearby.'} <button className="linkbtn" onClick={() => replace({ name: 'report', step: 'duplicate' })}>See details</button></Banner>}
+        {!dup && notice && <Banner tone="warn" icon="alert">There’s an active notice for {d.location!.barangayName}: “{notice.title[s.lang]}”. Your problem is different from it, so you can still report.</Banner>}
         {!notice && upcoming && <Banner tone="info">Planned work is announced for {d.location!.barangayName}: “{upcoming.title[s.lang]}”.</Banner>}
         <p className="secondary">Check everything below. You can edit any part before sending.</p>
         <div className="rvgrid">
