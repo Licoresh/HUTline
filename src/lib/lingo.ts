@@ -110,6 +110,11 @@ const PUROK_NUM: Record<string, number> = {
 const NUM_WORD: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
 export function fixSpeech(input: string): string {
   return input
+    // Ambiguous words such as "pro" mean purok only when followed by a purok number.
+    .replace(/\b(pro|poro|puro|paroch|parok|porok|puroch|poorock)(s?)[\s,.-]*(?:(?:number|no\.?|numero|num|#)\s*)?(\d{1,2}|[a-z]+)\b/gi, (match, _word, plural, number) => {
+      const value = /^\d+$/.test(number) ? Number(number) : PUROK_NUM[number.toLowerCase()] ?? NUM_WORD[number.toLowerCase()]
+      return value ? `purok${plural} ${value}` : match
+    })
     // "Purok 6" said as one mangled word
     .replace(/\b(?:puroks?|purook|purock|purox|puroc|purog|pulok|prox|proxi|proxy)?(?:ix|is|ies|ics|iks|ex|ksis|ksix|xix|xis|six|sis|sics|siks|sex)\b/gi, (m) => (/^(?:puro|purook|purock|purox|puroc|purog|pulok|prox|proxi|proxy)/i.test(m) && /(?:six|sis|sics|siks|sex|xix|xis|ksis|ksix|ies|ix)$/i.test(m) ? 'purok 6' : m))
     .replace(/\b(?:poo|pu|poor|pur|puh)\s?rock(s?)\b/gi, (_m, s) => `purok${s}`)

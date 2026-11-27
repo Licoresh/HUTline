@@ -53,6 +53,24 @@ describe('purok said by speech recognisers', () => {
 })
 
 describe('speech repairs for purok and numbers', () => {
+  it('recognizes pro and paroch with a purok number without changing ordinary words', async () => {
+    const { fixSpeech, lingo } = await import('./lingo')
+    for (const text of ['pro 4', 'paroch four', 'parok upat', 'poro number 4', 'puro4', 'PRO #4', 'paroch, for']) {
+      expect(fixSpeech(text), text).toBe('purok 4')
+      expect(lingo(text), text).toBe('purok 4')
+    }
+    expect(fixSpeech('parochs 4 and 5')).toBe('puroks 4 and 5')
+    expect(fixSpeech('I am a pro at repairs')).toBe('I am a pro at repairs')
+    expect(fixSpeech('the process is slow')).toBe('the process is slow')
+  })
+  it('answers a truck question whose purok was heard as pro or paroch', async () => {
+    const { respond } = await import('./chat')
+    const { NOW } = await import('../data/sample')
+    const c = { lang: 'en' as const, areaPsgc: '1030900037', signedIn: true, reports: [], now: NOW }
+    for (const word of ['pro', 'paroch', 'parok', 'poro']) {
+      expect(respond(`when does the truck come to ${word} four`, c).text, word).toMatch(/Purok 4/)
+    }
+  })
   it('fixes what recognisers hear for "purok six" and other numbers', async () => {
     const { fixSpeech } = await import('./lingo')
     expect(fixSpeech('for puroksis')).toBe('for purok 6')
