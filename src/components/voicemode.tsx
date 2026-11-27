@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './icons'
 import { HuttieHero } from './chat'
@@ -35,17 +36,22 @@ interface Props {
   /** A notice or open report already covers this draft. */
   dup?: { title: string; text: string } | null
   onDup?: () => void
+  /** Closes the report draft panel (the draft itself is kept). */
+  onCloseDraft?: () => void
+  /** Notices, schedules and other cards HUTTIE refers to ("check this"); shown over the call until closed. */
+  showcase?: ReactNode
+  onCloseShowcase?: () => void
 }
 
 /** Report draft shown over the voice screen so it can be finished by hand while the conversation continues. */
-function DraftPanel({ draft, locating, dup, onDup, onDescription, onUseLocation, onMap, onRecord, onReview }: Pick<Props, 'draft' | 'locating' | 'dup' | 'onDup' | 'onDescription' | 'onUseLocation' | 'onMap' | 'onRecord' | 'onReview'>) {
+function DraftPanel({ draft, locating, dup, onDup, onDescription, onUseLocation, onMap, onRecord, onReview, onCloseDraft, onStop, speaking }: Pick<Props, 'draft' | 'locating' | 'dup' | 'onDup' | 'onDescription' | 'onUseLocation' | 'onMap' | 'onRecord' | 'onReview' | 'onCloseDraft'> & { onStop: () => void; speaking: boolean }) {
   if (!draft) return null
   const loc = draft.location
   const hasVideo = !!draft.evidence
   const ready = !!(draft.category && draft.description.trim() && loc)
   return (
     <section className="vdraft" aria-label="Report draft">
-      <header className="vdraft__head"><span className="vdraft__ic"><Icon name="clipboard" size={18} /></span><h2 className="h-comp">Report draft</h2><span className="vdraft__tag">Not submitted</span></header>
+      <header className="vdraft__head"><span className="vdraft__ic"><Icon name="clipboard" size={18} /></span><h2 className="h-comp">Report draft</h2><span className="vdraft__tag">Not submitted</span>{speaking && <button className="vpanel__stop" onClick={onStop}>Stop</button>}<button className="vpanel__x" onClick={onCloseDraft} aria-label="Close report draft"><Icon name="close" size={18} /></button></header>
       <div className="vdraft__rows">
         <div className="vdraft__row"><span className="vdraft__k">Problem</span><span className="vdraft__v">{draft.category ? catLabel(draft.category) : 'Not chosen yet'}</span></div>
         <label className="vdraft__row vdraft__row--col"><span className="vdraft__k">Details</span>
@@ -73,7 +79,7 @@ function DraftPanel({ draft, locating, dup, onDup, onDescription, onUseLocation,
 }
 
 /** Full-screen spoken conversation, separate from the text chat. The text of the exchange also lands in the chat thread. */
-export function VoiceMode({ state, interim, question, answer, error, lang, speechOut, engine, level, mouth, needsServer, draft, locating, dup, onDup, onMute, onInterrupt, onClose, onDescription, onUseLocation, onMap, onRecord, onReview }: Props) {
+export function VoiceMode({ state, interim, question, answer, error, lang, speechOut, engine, level, mouth, needsServer, draft, locating, dup, onDup, onMute, onInterrupt, onClose, onDescription, onUseLocation, onMap, onRecord, onReview, onCloseDraft, showcase, onCloseShowcase }: Props) {
   const { overlay } = useLayout()
   if (!overlay) return null
   const status = state === 'listening' ? 'Listening…'
@@ -87,7 +93,7 @@ export function VoiceMode({ state, interim, question, answer, error, lang, speec
     : state === 'speaking' ? (answer ?? '')
     : hint
   return createPortal(
-    <div className={`vmode${draft ? ' vmode--draft' : ''}`} data-state={state} data-engine={engine} style={{ ['--lvl' as string]: level.toFixed(2) }} role="dialog" aria-modal="true" aria-label="Voice conversation with HUTTIE">
+    <div className={`vmode${draft || showcase ? ' vmode--draft' : ''}`} data-state={state} data-engine={engine} style={{ ['--lvl' as string]: level.toFixed(2) }} role="dialog" aria-modal="true" aria-label="Voice conversation with HUTTIE">
       <header className="vmode__top">
         <span className="vmode__badge"><Icon name="wave" size={16} />Voice · {LANG_LABEL[lang]}{engine === 'local' ? ' · Bisaya & Tagalog' : ''}</span>
         <button className="vmode__x" onClick={onClose} aria-label="End voice conversation"><Icon name="close" size={22} /></button>
@@ -110,7 +116,13 @@ export function VoiceMode({ state, interim, question, answer, error, lang, speec
         {!speechOut && !error && <p className="vmode__note">This browser can’t speak answers aloud, so replies appear here and in the chat.</p>}
       </div>
 
-      <DraftPanel draft={draft} locating={locating} dup={dup} onDup={onDup} onDescription={onDescription} onUseLocation={onUseLocation} onMap={onMap} onRecord={onRecord} onReview={onReview} />
+      <DraftPanel draft={draft} locating={locating} dup={dup} onDup={onDup} onDescription={onDescription} onUseLocation={onUseLocation} onMap={onMap} onRecord={onRecord} onReview={onReview} onCloseDraft={onCloseDraft} onStop={onInterrupt} speaking={state === 'speaking'} />
+      {!draft && showcase && (
+        <section className="vdraft vshow" aria-label="On screen">
+          <header className="vdraft__head"><span className="vdraft__ic"><Icon name="info" size={18} /></span><h2 className="h-comp">On screen</h2>{state === 'speaking' && <button className="vpanel__stop" onClick={onInterrupt}>Stop</button>}<button className="vpanel__x" onClick={onCloseShowcase} aria-label="Close"><Icon name="close" size={18} /></button></header>
+          <div className="vshow__body">{showcase}</div>
+        </section>
+      )}
 
       <footer className="vmode__ctrl">
         <button className="vmode__btn" data-off={state === 'paused'} onClick={onMute} aria-pressed={state === 'paused'} aria-label={state === 'paused' ? 'Turn microphone on' : 'Turn microphone off'}>

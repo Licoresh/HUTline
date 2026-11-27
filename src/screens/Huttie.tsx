@@ -49,6 +49,7 @@ export function Huttie() {
   const fromVoice = useRef(false)
   const [voiceOpen, setVoiceOpen] = useState(false)
   const [draftOpen, setDraftOpen] = useState(false)
+  const [showcaseId, setShowcaseId] = useState<string>() // last reply whose cards are shown over the call; cleared when closed
   const [locating, setLocating] = useState(false)
   const [replyLang, setReplyLang] = useState<Lang>(s.lang)
   // The local speech server (Bisaya and Tagalog voices) is optional; without it the browser's own voices are used.
@@ -72,6 +73,7 @@ export function Huttie() {
   voiceRef.current = voice
   const openVoice = () => { setVoiceOpen(true); void voice.startLive() }
   const closeVoice = () => { voice.endLive(); setVoiceOpen(false); setDraftOpen(false) }
+  const showcaseMsg = showcaseId ? s.chat.find((m) => m.id === showcaseId) : undefined
   const dupNow = s.draft.location ? checkDuplicate() : null
   const dupInfo = dupNow ? { title: dupNow.kind === 'notice' ? 'Already announced' : dupNow.kind === 'mine' ? 'You already reported this' : 'A neighbour already reported this', text: dupNow.kind === 'notice' ? dupNow.notice.title[s.lang] : dupNow.kind === 'mine' ? `${dupNow.report.ref} is still open.` : 'A similar report nearby is still open.' } : null
   const lastHut = [...s.chat].reverse().find((m) => m.role === 'hut')
@@ -137,7 +139,9 @@ export function Huttie() {
       }
       if (r.silent) return
       const full = r.voice ?? r.text
-      addChat([{ id: uid(), role: 'hut', text: r.text, cards: r.cards, actions: r.actions, sources: r.sources, followUps: r.followUps, understood: r.understood, at: new Date().toISOString() }])
+      const replyId = uid()
+      addChat([{ id: replyId, role: 'hut', text: r.text, cards: r.cards, actions: r.actions, sources: r.sources, followUps: r.followUps, understood: r.understood, at: new Date().toISOString() }])
+      setShowcaseId(r.cards?.some((c) => c.type !== 'draft') && !r.draft ? replyId : undefined)
       remember(full)
       if (spoken) voice.speak(full, lang)
     }, 550)
@@ -203,6 +207,9 @@ export function Huttie() {
           lang={s.lang} speechOut={voice.supportedOut} engine={voice.engine} level={voice.level} mouth={voice.mouth}
           needsServer={!server.tts.length && (s.lang !== 'en' || replyLang !== 'en')}
           draft={draftOpen && draftActive ? s.draft : null} locating={locating}
+          onCloseDraft={() => setDraftOpen(false)}
+          showcase={showcaseMsg ? <ContextualChatResponse m={showcaseMsg} onAction={(a) => { if (a.id.startsWith('open-')) closeVoice(); act(a) }} /> : undefined}
+          onCloseShowcase={() => setShowcaseId(undefined)}
           dup={dupInfo} onDup={() => { closeVoice(); push({ name: 'report', step: 'duplicate' }) }}
           onMute={voice.toggleMute} onInterrupt={voice.interrupt} onClose={closeVoice}
           onDescription={(text) => setDraft({ description: text })}
