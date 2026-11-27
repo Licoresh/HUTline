@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Lang } from '../types'
 import { RECOG_LANG, isStopWord, newRecognizer, pickVoice, speakable, speakableLocal, speechInSupported, speechOutSupported, wakeCommand, type SpeechRec } from './voice'
-import { playVoice, transcribe, type Playback, type ServerStatus } from './speechServer'
+import { checkServer, playVoice, transcribe, type Playback, type ServerStatus } from './speechServer'
 import { startVad, type VadHandle } from './vad'
 
 export type VoiceState = 'idle' | 'armed' | 'listening' | 'thinking' | 'speaking' | 'paused'
@@ -14,7 +14,7 @@ export type VoiceState = 'idle' | 'armed' | 'listening' | 'thinking' | 'speaking
  * otherwise the browser's own speech recognition and voices. The microphone and speaker only run after the person turns them
  * on, and stop when they leave the screen.
  */
-export function useVoice({ lang, onUtterance, onWake, server }: { lang: Lang; onUtterance: (text: string) => void; onWake: (command: string) => void; server: ServerStatus }) {
+export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang: Lang; onUtterance: (text: string) => void; onWake: (command: string) => void; server: ServerStatus; onServer?: (s: ServerStatus) => void }) {
   const [state, setState] = useState<VoiceState>('idle')
   const [interim, setInterim] = useState('')
   const [error, setError] = useState<string>()
@@ -39,6 +39,8 @@ export function useVoice({ lang, onUtterance, onWake, server }: { lang: Lang; on
   const langRef = useRef(lang); langRef.current = lang
   const serverRef = useRef(server); serverRef.current = server
   const beginRef = useRef<(m: 'wake' | 'live') => void>(() => undefined)
+  /** Ask the speech server again right before the microphone opens, so a server that started late is still used. */
+  const refreshServer = useCallback(async () => { const st = await checkServer(); serverRef.current = st; onServer?.(st); return st }, [onServer])
   const useServerStt = () => serverRef.current.stt && !serverBroken.current
 
   const stopBrowserRec = useCallback(() => {
@@ -137,6 +139,7 @@ export function useVoice({ lang, onUtterance, onWake, server }: { lang: Lang; on
         if (mode.current === 'live') setInterim('…')
       },
       onSegment: (wav) => { void handleSegment(wav) },
+      onNoSignal: () => setError('I can’t hear any sound from your microphone. Check that the right input is chosen in Chrome (lock icon, Site settings, Microphone) and that it isn’t muted.'),
     }).then((h) => { if (tk !== vadTok.current) h.stop(); else vad.current = h }).catch(micError)
   }, [handleSegment, micError, stopBrowserRec, stopSpeech])
 
@@ -179,14 +182,17 @@ export function useVoice({ lang, onUtterance, onWake, server }: { lang: Lang; on
   beginRef.current = begin
 
   /** Open a spoken conversation. `thinking` is used when a question was already heard (wake phrase with a question). */
-  const startLive = useCallback((opts?: { thinking?: boolean }) => {
+  const startLive = useCallback(async (opts?: { thinking?: boolean }) => {
     stopSpeech()
     paused.current = false
     mode.current = 'live'
     setLive(true)
     setError(undefined)
-    if (opts?.thinking) { pauseListening(); setState('thinking') } else begin('live')
-  }, [begin, pauseListening, stopSpeech])
+    if (opts?.thinking) { pauseListening(); setState('thinking'); return }
+    setState('listening')
+    await refreshServer()
+    if (mode.current === 'live') begin('live')
+  }, [begin, pauseListening, refreshServer, stopSpeech])
 
   const endLive = useCallback(() => {
     stopSpeech(); paused.current = false; setLive(false); setInterim('')
@@ -205,12 +211,12 @@ export function useVoice({ lang, onUtterance, onWake, server }: { lang: Lang; on
     stopSpeech(); paused.current = false; begin('live')
   }, [begin, live, stopSpeech])
 
-  const armWake = useCallback((on: boolean) => {
+  const armWake = useCallback(async (on: boolean) => {
     if (on && !serverRef.current.stt && !speechInSupported()) { setError('Voice input isn’t available in this browser. Try Chrome or Edge, or type your question.'); return }
     setWakeArmed(on)
     if (live) return
-    if (on) { stopSpeech(); begin('wake') } else { mode.current = 'off'; stopRec(); setState('idle'); setInterim('') }
-  }, [begin, live, stopRec, stopSpeech])
+    if (on) { stopSpeech(); setState('armed'); mode.current = 'wake'; await refreshServer(); if (mode.current === 'wake') begin('wake') } else { mode.current = 'off'; stopRec(); setState('idle'); setInterim('') }
+  }, [begin, live, refreshServer, stopRec, stopSpeech])
 
   const stopAll = useCallback(() => { mode.current = 'off'; paused.current = false; stopRec(); stopSpeech(); setState('idle'); setInterim(''); setLive(false); setWakeArmed(false) }, [stopRec, stopSpeech])
 

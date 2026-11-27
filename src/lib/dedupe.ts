@@ -52,6 +52,28 @@ function samePlace(category: Category, mine: { location: LocationRecord; sitio?:
   return d <= RADIUS_M[category] ? d : null
 }
 
+/** Without a pin yet: what already covers a problem in this barangay. Only the area-wide problems can be judged this early. */
+export function areaDuplicate(
+  category: Category, psgc: string,
+  o: { mine: Report[]; community: PublicReport[]; now: number },
+): Duplicate | null {
+  if (!AREA_WIDE.has(category)) return null
+  const notice = coveringNotice(category, psgc, o.now)
+  if (notice) return { kind: 'notice', notice }
+  const open = <T extends { category: Category; status: string; location: { barangayPsgc: string } }>(l: T[]) => l.find((r) => r.category === category && r.status !== 'resolved' && r.location.barangayPsgc === psgc)
+  const mine = open(o.mine)
+  if (mine) return { kind: 'mine', report: mine, distanceM: 0 }
+  const community = open(o.community)
+  if (community) return { kind: 'community', report: community, distanceM: 0 }
+  return null
+}
+
+/** Open reports of one kind (or any) in a barangay. For "has anyone reported this?" */
+export function openReportsIn(psgc: string, category: Category | undefined, o: { mine: Report[]; community: PublicReport[] }) {
+  const ok = (r: { category: Category; status: string; location: { barangayPsgc: string } }) => r.location.barangayPsgc === psgc && r.status !== 'resolved' && (!category || r.category === category)
+  return { mine: o.mine.filter(ok), community: o.community.filter(ok) }
+}
+
 export function findDuplicate(
   draft: { category: Category; location: LocationRecord; sitio?: string },
   o: { mine: Report[]; community: PublicReport[]; now: number; notices?: Announcement[] },

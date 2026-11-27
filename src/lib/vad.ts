@@ -8,6 +8,8 @@ export interface VadOptions {
   onSegment: (wav: Blob) => void
   onLevel?: (level: number) => void
   onSpeechStart?: (barge: boolean) => void
+  /** The microphone is open but has produced (almost) no sound for several seconds: wrong input device, muted, or blocked by the OS. */
+  onNoSignal?: () => void
 }
 
 const FRAME = 2048
@@ -40,7 +42,7 @@ export function encodeWav(chunks: Float32Array[], inRate: number, outRate = 1600
 }
 
 export async function startVad(opt: VadOptions): Promise<VadHandle> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } })
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
   const ctx = new Ctx()
   await ctx.resume().catch(() => undefined)
@@ -54,7 +56,10 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
 
   let paused = false
   let mode: 'listen' | 'barge' = 'listen'
-  let noise = 0.006
+  let noise = 0.004
+  let heardMs = 0
+  let peak = 0
+  let warned = false
   let loud = 0
   let silent = 0
   let voicedMs = 0
@@ -74,9 +79,12 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
     let sum = 0
     for (let i = 0; i < x.length; i++) sum += x[i] * x[i]
     const rms = Math.sqrt(sum / x.length)
-    opt.onLevel?.(Math.min(1, rms * 9))
+    opt.onLevel?.(Math.min(1, rms * 14))
+    peak = Math.max(peak, rms)
+    heardMs += frameMs
+    if (!warned && heardMs > 6000 && peak < 0.003) { warned = true; opt.onNoSignal?.() }
     const barge = mode === 'barge'
-    const thr = barge ? Math.max(0.05, noise * 10) : Math.max(0.014, noise * 3.4)
+    const thr = barge ? Math.max(0.05, noise * 10) : Math.max(0.007, noise * 3)
     const needFrames = barge ? 4 : 2
     if (!seg) {
       pre.push(x)
