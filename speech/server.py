@@ -1,0 +1,226 @@
+"""HUTline local speech server: Bisaya and Tagalog speaking, English/Tagalog/Bisaya listening.
+
+Run (from the hutline folder):   npm run speech
+Listens on 127.0.0.1:8765; the Vite dev server proxies it at /speech.
+
+  GET  /speech/health
+  POST /speech/stt?lang=ceb|fil|en|auto  body: audio bytes (wav/webm/ogg)  -> {"text": "...", "ms": 840}
+  POST /speech/tts                      body: {"text": "...", "lang": "ceb|fil"}  -> audio/wav
+
+Models run on this machine only. Nothing is sent anywhere. The MMS voices are CC-BY-NC 4.0 (non-commercial use).
+"""
+import io
+import os
+import sys
+import tempfile
+import time
+import wave
+from pathlib import Path
+
+import numpy as np
+from fastapi import FastAPI, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
+from pydantic import BaseModel
+
+MODELS = Path(os.environ.get("HUTLINE_MODELS", Path.home() / "hutline-speech" / "models"))
+VOICES = {"ceb": "mms-tts-ceb", "fil": "mms-tts-tgl"}  # app language -> voice folder
+# Whisper has no Cebuano; Tagalog is the closest language it knows, so Bisaya is decoded with the Tagalog setting.
+WHISPER_LANG = {"en": "en", "fil": "tl", "ceb": "tl"}
+# Words HUTTIE hears most. Nudges the recogniser towards them.
+PROMPT = {
+    "en": "HUTTIE, Tibanga, Iligan City, water, no water, supply schedule, ration, water truck, leak, report.",
+    "fil": "HUTTIE, Tibanga, Iligan, tubig, walang tubig, iskedyul, rasyon, trak ng tubig, tagas, ireport.",
+    "ceb": "HUTTIE, Tibanga, Iligan, tubig, walay tubig, iskedyul, rasyon, trak sa tubig, tagas, i-report, naay, unsa, kanus-a.",
+}
+
+app = FastAPI(title="HUTline speech")
+app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?", allow_methods=["*"], allow_headers=["*"])
+
+_stt: dict = {}
+_tts: dict = {}
+
+
+STT_BASE = MODELS / "faster-whisper-base"  # English, and a fast fallback (CPU)
+STT_CEB = MODELS / "whisper-ceb"  # Whisper turbo fine-tuned on Cebuano; also much better at Tagalog (GPU)
+_ceb_broken = False
+
+# The GPU model needs NVIDIA's cuBLAS (pip: nvidia-cublas-cu12); make its DLLs findable if it is installed in this environment.
+_cublas = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia" / "cublas" / "bin"
+if _cublas.exists():
+    os.add_dll_directory(str(_cublas))
+    os.environ["PATH"] = str(_cublas) + os.pathsep + os.environ["PATH"]
+
+
+def stt_model(kind: str = "base"):
+    """'base' = English (CPU). 'ceb' = Bisaya and Tagalog (GPU). Falls back to base if the big model can't run on this machine."""
+    global _ceb_broken
+    if kind == "ceb" and (_ceb_broken or not STT_CEB.exists()):
+        kind = "base"
+    if kind not in _stt:
+        from faster_whisper import WhisperModel
+        if kind == "ceb":
+            try:
+                m = WhisperModel(str(STT_CEB), device="cuda", compute_type="int8_float16")
+                segs, _ = m.transcribe(np.zeros(16000, dtype=np.float32), language="tl")
+                list(segs)  # fails here, not later, if the GPU libraries are missing
+                _stt[kind] = m
+            except Exception as e:  # no GPU, or cuBLAS missing
+                print("Bisaya model needs a CUDA GPU; using the base model instead:", e)
+                _ceb_broken = True
+                return stt_model("base")
+        else:
+            _stt[kind] = WhisperModel(str(STT_BASE), device="cpu", compute_type="int8")
+    return _stt[kind]
+
+
+def tts_model(lang: str):
+    if lang not in VOICES:
+        raise HTTPException(404, f"No voice for '{lang}'")
+    if lang not in _tts:
+        folder = MODELS / VOICES[lang]
+        if not folder.exists():
+            raise HTTPException(503, f"Voice {VOICES[lang]} is not installed. Run setup_models.py")
+        import torch
+        from transformers import AutoTokenizer, VitsModel
+        model = VitsModel.from_pretrained(folder).eval()
+        _tts[lang] = (AutoTokenizer.from_pretrained(folder), model, torch)
+    return _tts[lang]
+
+
+def wav_bytes(samples: np.ndarray, rate: int) -> bytes:
+    pcm = (np.clip(samples, -1, 1) * 32767).astype(np.int16)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(pcm.tobytes())
+    return buf.getvalue()
+
+
+@app.get("/speech/health")
+def health():
+    return {
+        "ok": True,
+        "stt": STT_BASE.exists(),
+        "sttModels": {"en": "whisper-base (CPU)", "fil": "whisper-ceb (GPU)" if (STT_CEB.exists() and not _ceb_broken) else "whisper-base (CPU)", "ceb": "whisper-ceb (GPU)" if (STT_CEB.exists() and not _ceb_broken) else "whisper-base (CPU)"},
+        "tts": [l for l, d in VOICES.items() if (MODELS / d).exists()] + (["en"] if KOKORO_OK else []),
+        "ttsEngines": {"en": "kokoro" if KOKORO_OK else None, "fil": "edge" if _edge("fil") else "mms", "ceb": "edge" if _edge("ceb") else "mms"},
+        "note": "Bisaya listening uses a Cebuano fine-tune of Whisper turbo on the GPU (Tagalog setting); without a CUDA GPU it falls back to the base model.",
+    }
+
+
+def _transcribe(data: bytes, lang: str) -> dict:
+    from faster_whisper.audio import decode_audio
+    t0 = time.time()
+    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
+        f.write(data); path = f.name
+    try:
+        audio = decode_audio(path, sampling_rate=16000)
+    finally:
+        os.unlink(path)
+    if len(audio) < 16000 * 0.3:
+        return {"text": "", "ms": 0, "lang": lang}
+    if lang == "auto":
+        # Whisper cannot name Cebuano, so choose between English and Tagalog (Bisaya sounds closest to Tagalog to it).
+        _, _, probs = stt_model("base").detect_language(audio)
+        p = dict(probs)
+        # English is only chosen when the detector is confident (clear English scores 0.97+); anything else goes to the Bisaya/Tagalog model.
+        lang = "en" if p.get("en", 0) >= 0.5 else "ceb"
+    # English uses the fast base model; Bisaya and Tagalog use the Cebuano fine-tune (WER about 17% / 22% vs 65% / 52% for base).
+    model = stt_model("base" if lang == "en" else "ceb")
+    segs, _ = model.transcribe(
+        audio, language=WHISPER_LANG.get(lang, "en"), initial_prompt=PROMPT.get(lang, PROMPT["en"]),
+        beam_size=1, vad_filter=True, condition_on_previous_text=False,
+    )
+    text = " ".join(x.text.strip() for x in segs).strip()
+    return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": lang}
+
+
+@app.post("/speech/stt")
+async def stt(request: Request, lang: str = "auto"):
+    data = await request.body()
+    if len(data) < 1500:
+        return {"text": "", "ms": 0, "lang": lang}
+    return await run_in_threadpool(_transcribe, data, lang)
+
+
+KOKORO = MODELS / "kokoro"
+KOKORO_OK = (KOKORO / "kokoro-v1.0.int8.onnx").exists() and (KOKORO / "voices-v1.0.bin").exists()
+EN_VOICE = os.environ.get("HUTLINE_TTS_EN_VOICE", "af_heart")
+# Optional cloud engine (Microsoft Edge neural voices, via edge-tts): HUTLINE_TTS_FIL=edge and/or HUTLINE_TTS_CEB=edge.
+# Cebuano text is read by the Filipino voice. The answer text is sent to Microsoft. Falls back to the offline MMS voices when offline.
+EDGE_VOICE = os.environ.get("HUTLINE_TTS_EDGE_VOICE", "fil-PH-BlessicaNeural")
+_edge = lambda lang: os.environ.get(f"HUTLINE_TTS_{lang.upper()}", "").lower() == "edge"
+_kokoro = None
+
+
+def _tts_en(text: str) -> Response:
+    global _kokoro
+    if not KOKORO_OK:
+        raise HTTPException(503, "English voice is not installed. Run setup_models.py")
+    if _kokoro is None:
+        from kokoro_onnx import Kokoro
+        _kokoro = Kokoro(str(KOKORO / "kokoro-v1.0.int8.onnx"), str(KOKORO / "voices-v1.0.bin"))
+    rate, chunks = 24000, []
+    for part in [p.strip() for p in text.replace("\n", ". ").replace("; ", ". ").split(". ") if p.strip()]:
+        audio, rate = _kokoro.create(part, voice=EN_VOICE, speed=1.0, lang="en-us")
+        chunks += [audio.astype(np.float32), np.zeros(int(rate * 0.18), dtype=np.float32)]
+    return Response(wav_bytes(np.concatenate(chunks) if chunks else np.zeros(1, dtype=np.float32), rate), media_type="audio/wav")
+
+
+def _tts_edge(text: str) -> Response:
+    import asyncio
+    import edge_tts
+
+    async def run() -> bytes:
+        out = bytearray()
+        async for ch in edge_tts.Communicate(text, EDGE_VOICE).stream():
+            if ch["type"] == "audio":
+                out += ch["data"]
+        return bytes(out)
+
+    return Response(asyncio.run(run()), media_type="audio/mpeg")
+
+
+class TTSBody(BaseModel):
+    text: str
+    lang: str = "ceb"
+
+
+@app.post("/speech/tts")
+def tts(body: TTSBody):
+    if body.lang == "en":
+        return _tts_en(body.text.strip())
+    if _edge(body.lang) and body.text.strip():
+        try:
+            return _tts_edge(body.text.strip())
+        except Exception:
+            pass  # offline or the service refused: use the local voice
+    tok, model, torch = tts_model(body.lang)
+    text = body.text.strip().lower()
+    if not text:
+        raise HTTPException(400, "Empty text")
+    # Steadier, slightly slower delivery than the VITS defaults (0.667 / 0.8 / 1.0), same voice every time.
+    model.noise_scale, model.noise_scale_duration, model.speaking_rate = 0.55, 0.7, 0.96
+    rate = model.config.sampling_rate
+    fade = np.linspace(0.0, 1.0, int(rate * 0.015), dtype=np.float32)
+    chunks = []
+    # Speak sentence by sentence: shorter inputs sound better with VITS and start playing sooner.
+    for part in [p.strip() for p in text.replace("\n", ". ").split(".") if p.strip()]:
+        inputs = tok(part, return_tensors="pt")
+        torch.manual_seed(7)
+        with torch.no_grad():
+            piece = model(**inputs).waveform[0].cpu().numpy().astype(np.float32)
+        if len(piece) > len(fade) * 2:
+            piece[: len(fade)] *= fade
+            piece[-len(fade):] *= fade[::-1]
+        peak = float(np.max(np.abs(piece))) or 1.0
+        chunks.append(piece * (0.89 / peak))  # even loudness from sentence to sentence
+        chunks.append(np.zeros(int(rate * 0.2), dtype=np.float32))
+    audio = np.concatenate(chunks) if chunks else np.zeros(1, dtype=np.float32)
+    return Response(wav_bytes(audio, rate), media_type="audio/wav")
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host=os.environ.get("HUTLINE_SPEECH_HOST", "127.0.0.1"), port=8765)

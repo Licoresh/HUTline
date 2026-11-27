@@ -1,0 +1,236 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Lang } from '../types'
+import { RECOG_LANG, isStopWord, newRecognizer, pickVoice, speakable, speakableLocal, speechInSupported, speechOutSupported, wakeCommand, type SpeechRec } from './voice'
+import { playVoice, transcribe, type Playback, type ServerStatus } from './speechServer'
+import { startVad, type VadHandle } from './vad'
+
+export type VoiceState = 'idle' | 'armed' | 'listening' | 'thinking' | 'speaking' | 'paused'
+
+/**
+ * Voice for HUTTIE.
+ *  - Voice mode (startLive): a full spoken conversation. HUTTIE listens, thinks, answers aloud, then listens again.
+ *  - "Hey HUTTIE" (armWake): while the HUTTIE screen is open, the wake phrase opens voice mode.
+ * Two engines: the local speech server (Bisaya, Tagalog and English listening; Bisaya and Tagalog voices) when it is running,
+ * otherwise the browser's own speech recognition and voices. The microphone and speaker only run after the person turns them
+ * on, and stop when they leave the screen.
+ */
+export function useVoice({ lang, onUtterance, onWake, server }: { lang: Lang; onUtterance: (text: string) => void; onWake: (command: string) => void; server: ServerStatus }) {
+  const [state, setState] = useState<VoiceState>('idle')
+  const [interim, setInterim] = useState('')
+  const [error, setError] = useState<string>()
+  const [live, setLive] = useState(false)
+  const [wakeArmed, setWakeArmed] = useState(false)
+  const [level, setLevel] = useState(0)
+  /** How open HUTTIE's mouth is (0 to 1) while speaking; -1 when the voice can't be measured (the mouth then moves on its own). */
+  const [mouth, setMouth] = useState(0)
+  const rec = useRef<SpeechRec | null>(null)
+  const vad = useRef<VadHandle | null>(null)
+  const vadTok = useRef(0)
+  const play = useRef<Playback | null>(null)
+  const mode = useRef<'off' | 'wake' | 'live'>('off')
+  const speaking = useRef(false)
+  const paused = useRef(false)
+  const tok = useRef(0) // identifies the utterance currently allowed to resume listening
+  const serverBroken = useRef(false)
+  const tryLang = useRef(RECOG_LANG[lang])
+  const restartTimer = useRef(0)
+  const onUtt = useRef(onUtterance); onUtt.current = onUtterance
+  const onWk = useRef(onWake); onWk.current = onWake
+  const langRef = useRef(lang); langRef.current = lang
+  const serverRef = useRef(server); serverRef.current = server
+  const beginRef = useRef<(m: 'wake' | 'live') => void>(() => undefined)
+  const useServerStt = () => serverRef.current.stt && !serverBroken.current
+
+  const stopBrowserRec = useCallback(() => {
+    window.clearTimeout(restartTimer.current)
+    const r = rec.current
+    rec.current = null
+    if (r) { r.onresult = null; r.onerror = null; r.onend = null; try { r.abort() } catch { /* already stopped */ } }
+  }, [])
+  const stopVad = useCallback(() => { vadTok.current++; vad.current?.stop(); vad.current = null; setLevel(0) }, [])
+  /** Stops listening completely (both engines). */
+  const stopRec = useCallback(() => { stopBrowserRec(); stopVad() }, [stopBrowserRec, stopVad])
+  /** Pauses listening while HUTTIE talks or thinks; the server microphone stays open so resuming is instant. */
+  const pauseListening = useCallback(() => { stopBrowserRec(); vad.current?.setPaused(true) }, [stopBrowserRec])
+
+  const stopSpeech = useCallback(() => {
+    speaking.current = false; tok.current++
+    play.current?.stop(); play.current = null
+    setMouth(0)
+    if (speechOutSupported()) window.speechSynthesis.cancel()
+  }, [])
+
+  const resume = useCallback(() => {
+    if (mode.current === 'live' && !paused.current) beginRef.current('live')
+    else if (mode.current === 'wake') beginRef.current('wake')
+    else setState(paused.current ? 'paused' : 'idle')
+  }, [])
+
+  const speak = useCallback((text: string, l: Lang) => {
+    if (!text.trim()) { resume(); return }
+    stopSpeech()
+    const id = ++tok.current
+    const done = () => { if (id !== tok.current) return; speaking.current = false; play.current = null; finishMouth(); resume() }
+    const onStart = () => { if (id === tok.current) { speaking.current = true; setState('speaking') } }
+    const finishMouth = () => setMouth(0)
+    const browserSpeak = () => {
+      if (!speechOutSupported()) { done(); return }
+      const u = new SpeechSynthesisUtterance(speakable(text))
+      const v = pickVoice(l)
+      if (v) { u.voice = v; u.lang = v.lang } else u.lang = RECOG_LANG[l]
+      u.rate = 1; u.pitch = 1.05
+      u.onstart = () => { onStart(); setMouth(-1) }; u.onend = done; u.onerror = done
+      window.speechSynthesis.speak(u)
+    }
+    speaking.current = true
+    // With the local engine the microphone stays open so talking over HUTTIE interrupts it; otherwise listening pauses.
+    if (vad.current && mode.current === 'live' && useServerStt()) { stopBrowserRec(); vad.current.setMode('barge'); vad.current.setPaused(false) } else pauseListening()
+    setState('speaking')
+    if (serverRef.current.tts.includes(l)) {
+      play.current = playVoice(speakableLocal(text, l), l, { onStart, onEnd: done, onLevel: setMouth, onError: () => { play.current = null; browserSpeak() } })
+    } else browserSpeak()
+  }, [pauseListening, resume, stopBrowserRec, stopSpeech])
+
+  const micError = useCallback((e: unknown) => {
+    const name = (e as { name?: string })?.name
+    stopRec(); mode.current = 'off'; setLive(false); setWakeArmed(false); setState('idle')
+    setError(name === 'NotAllowedError' || name === 'SecurityError' ? 'Microphone is blocked. Allow microphone access for this site, or type your question.'
+      : name === 'NotFoundError' ? 'No microphone was found.' : 'The microphone could not be started.')
+  }, [stopRec])
+
+  /** One spoken utterance heard by the local server engine. */
+  const handleSegment = useCallback(async (wav: Blob) => {
+    const m = mode.current
+    if (m === 'off' || speaking.current) return
+    vad.current?.setPaused(true)
+    if (m === 'live') { setState('thinking'); setInterim('…') }
+    let text = ''
+    try {
+      text = await transcribe(wav, langRef.current === 'en' ? 'auto' : langRef.current)
+    } catch {
+      serverBroken.current = true
+      setError('The local speech server stopped responding, so HUTTIE switched to the browser’s voice.')
+      stopVad()
+      if (mode.current !== 'off') beginRef.current(mode.current)
+      return
+    }
+    setInterim('')
+    if (mode.current !== m) return
+    if (!text || (m === 'live' && isStopWord(text))) { vad.current?.setPaused(false); setState(m === 'live' ? 'listening' : 'armed'); return }
+    if (m === 'live') { onUtt.current(text); return }
+    const w = wakeCommand(text)
+    if (w.woke) onWk.current(w.command)
+    else vad.current?.setPaused(false)
+  }, [stopVad])
+
+  const beginServer = useCallback((m: 'wake' | 'live') => {
+    stopBrowserRec()
+    mode.current = m
+    setError(undefined)
+    setState(m === 'live' ? 'listening' : 'armed')
+    if (vad.current) { vad.current.setMode('listen'); vad.current.setPaused(false); return }
+    const tk = ++vadTok.current
+    startVad({
+      onLevel: (v) => setLevel(v),
+      onSpeechStart: (barge) => {
+        if (barge) { stopSpeech(); vad.current?.setMode('listen'); setState('listening') } // talking over HUTTIE stops it
+        if (mode.current === 'live') setInterim('…')
+      },
+      onSegment: (wav) => { void handleSegment(wav) },
+    }).then((h) => { if (tk !== vadTok.current) h.stop(); else vad.current = h }).catch(micError)
+  }, [handleSegment, micError, stopBrowserRec, stopSpeech])
+
+  const beginBrowser = useCallback((m: 'wake' | 'live') => {
+    stopBrowserRec()
+    const r = newRecognizer()
+    if (!r) { setError('Voice input isn’t available in this browser. Try Chrome or Edge, or type your question.'); return }
+    mode.current = m
+    r.lang = tryLang.current
+    r.continuous = true
+    r.interimResults = true
+    r.onresult = (e) => {
+      let fin = '', part = ''
+      for (let i = e.resultIndex; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (part += e.results[i][0].transcript))
+      setInterim((part || fin).trim())
+      const text = fin.trim()
+      if (!text || speaking.current) return
+      if (m === 'live') { if (isStopWord(text)) return; stopBrowserRec(); setInterim(''); setState('thinking'); onUtt.current(text); return }
+      const w = wakeCommand(text)
+      if (w.woke) { setInterim(''); onWk.current(w.command) }
+    }
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') micError({ name: 'NotAllowedError' })
+      else if (e.error === 'language-not-supported' && tryLang.current !== 'en-US') tryLang.current = 'en-US'
+      else if (e.error === 'network') setError('Voice input needs an internet connection in this browser. You can still type.')
+      else if (e.error === 'audio-capture') micError({ name: 'NotFoundError' })
+    }
+    r.onend = () => {
+      if (rec.current !== r) return
+      rec.current = null
+      if (!speaking.current && !paused.current && (mode.current === 'live' || mode.current === 'wake')) restartTimer.current = window.setTimeout(() => beginRef.current(mode.current as 'wake' | 'live'), 250)
+    }
+    rec.current = r
+    setError(undefined)
+    setState(m === 'live' ? 'listening' : 'armed')
+    try { r.start() } catch { /* start() throws if already running */ }
+  }, [micError, stopBrowserRec])
+
+  const begin = useCallback((m: 'wake' | 'live') => { if (useServerStt()) beginServer(m); else beginBrowser(m) }, [beginBrowser, beginServer])
+  beginRef.current = begin
+
+  /** Open a spoken conversation. `thinking` is used when a question was already heard (wake phrase with a question). */
+  const startLive = useCallback((opts?: { thinking?: boolean }) => {
+    stopSpeech()
+    paused.current = false
+    mode.current = 'live'
+    setLive(true)
+    setError(undefined)
+    if (opts?.thinking) { pauseListening(); setState('thinking') } else begin('live')
+  }, [begin, pauseListening, stopSpeech])
+
+  const endLive = useCallback(() => {
+    stopSpeech(); paused.current = false; setLive(false); setInterim('')
+    if (wakeArmed) { mode.current = 'wake'; begin('wake') } else { stopRec(); mode.current = 'off'; setState('idle') }
+  }, [begin, stopRec, stopSpeech, wakeArmed])
+
+  /** Mic on/off inside voice mode. */
+  const toggleMute = useCallback(() => {
+    if (paused.current) { paused.current = false; begin('live'); return }
+    paused.current = true; stopSpeech(); pauseListening(); setInterim(''); setState('paused')
+  }, [begin, pauseListening, stopSpeech])
+
+  /** Tap while HUTTIE is talking: stop and listen. */
+  const interrupt = useCallback(() => {
+    if (!live) return
+    stopSpeech(); paused.current = false; begin('live')
+  }, [begin, live, stopSpeech])
+
+  const armWake = useCallback((on: boolean) => {
+    if (on && !serverRef.current.stt && !speechInSupported()) { setError('Voice input isn’t available in this browser. Try Chrome or Edge, or type your question.'); return }
+    setWakeArmed(on)
+    if (live) return
+    if (on) { stopSpeech(); begin('wake') } else { mode.current = 'off'; stopRec(); setState('idle'); setInterim('') }
+  }, [begin, live, stopRec, stopSpeech])
+
+  const stopAll = useCallback(() => { mode.current = 'off'; paused.current = false; stopRec(); stopSpeech(); setState('idle'); setInterim(''); setLive(false); setWakeArmed(false) }, [stopRec, stopSpeech])
+
+  // leaving HUTTIE turns the microphone and speaker off
+  useEffect(() => () => {
+    mode.current = 'off'
+    window.clearTimeout(restartTimer.current)
+    const r = rec.current; rec.current = null
+    if (r) { r.onresult = null; r.onerror = null; r.onend = null; try { r.abort() } catch { /* ignore */ } }
+    vadTok.current++; vad.current?.stop(); vad.current = null
+    play.current?.stop()
+    if (speechOutSupported()) window.speechSynthesis.cancel()
+  }, [])
+  useEffect(() => { tryLang.current = RECOG_LANG[lang] }, [lang])
+
+  return {
+    state, interim, error, live, wakeArmed, level, mouth, muted: state === 'paused',
+    engine: server.stt && !serverBroken.current ? ('local' as const) : ('browser' as const),
+    supportedIn: server.stt || speechInSupported(),
+    supportedOut: server.tts.length > 0 || speechOutSupported(),
+    startLive, endLive, toggleMute, interrupt, armWake, speak, stopAll, clearError: () => setError(undefined),
+  }
+}

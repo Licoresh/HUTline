@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import { EMPTY_CONV, detectBarangay, step, type ConvState } from './chat'
+import { NOW, SEED_REPORTS } from '../data/sample'
+
+const tibanga = detectBarangay('Tibanga')!
+/** Runs a conversation exactly like the app does: each turn updates the frame. */
+function talk(turns: string[], env: Partial<Parameters<typeof step>[2]> = {}) {
+  let state: ConvState = EMPTY_CONV
+  const out = turns.map((q) => {
+    const r = step(state, q, { lang: 'en', areaPsgc: tibanga, signedIn: true, reports: SEED_REPORTS, now: NOW, ...env })
+    state = r.state
+    return r.reply
+  })
+  return { out, state }
+}
+const voice = (r: { voice?: string; text: string }) => r.voice ?? r.text
+
+describe('follow-up questions use the conversation', () => {
+  it('truck conversation: purok, then stops, then another day, then the whole schedule', () => {
+    const { out } = talk(['when does the truck come to purok 5', 'where are the stops?', 'what about tomorrow?', 'next truck?', 'full schedule'])
+    expect(voice(out[0])).toMatch(/Purok 5/)
+    expect(voice(out[1])).toMatch(/Purok 5 community center/)
+    expect(out[1].understood).toBe('Where are the water truck stops for Purok 5 in Tibanga?')
+    expect(voice(out[2])).toMatch(/Tomorrow/)
+    expect(voice(out[3])).toMatch(/next truck for Purok 5|serving now/i)
+    expect(voice(out[4])).toMatch(/Monday and Thursday/)
+    expect(voice(out[4])).toMatch(/Wednesday and Saturday/)
+  })
+  it('asks which purok when it matters, takes a bare number as the answer, and remembers it', () => {
+    const { out, state } = talk(['what time is the truck', '5', 'where are the stops?', 'and my purok tomorrow?'])
+    expect(voice(out[0])).toMatch(/Which purok are you in/)
+    expect(out[0].followUps).toContain('Purok 5')
+    expect(voice(out[1])).toMatch(/Purok 5/)
+    expect(voice(out[2])).toMatch(/Purok 5 community center/)
+    expect(voice(out[3])).toMatch(/Purok 5/) // "my purok" resolved from what was said earlier
+    expect(state.memory.myPurok).toBe(5)
+  })
+  it('"my purok is 3" is remembered and used for later questions', () => {
+    const { out } = talk(['my purok is 3', 'where do I get water?', 'when is my truck?'])
+    expect(voice(out[1])).toMatch(/Covered court, Purok 2|Tibanga Barangay Hall/)
+    expect(voice(out[2])).toMatch(/Purok 3/)
+  })
+  it('answers why, how long and what to do from the notice', () => {
+    const { out } = talk(['is there water in my area?', 'why?', 'how long will it last?', 'what should I do?'])
+    expect(voice(out[1])).toMatch(/damaged distribution pipe/)
+    expect(voice(out[2])).toMatch(/No restoration time/)
+    expect(voice(out[2])).toMatch(/water trucks serve the barangay/i)
+    expect(voice(out[3])).toMatch(/covered containers/)
+    expect(out[0].followUps?.length).toBeGreaterThan(0)
+  })
+  it('resolves "the second one" in a list of notices, then asks about its area', () => {
+    const { out } = talk(['any notices?', 'what about the second one?', 'which areas does it cover?'])
+    expect(out[0].cards?.length).toBeGreaterThan(1)
+    expect(out[1].cards?.[0]).toEqual({ type: 'notice', id: out[0].cards![1].type === 'notice' ? (out[0].cards![1] as { id: string }).id : '' })
+    expect(voice(out[2])).toMatch(/applies to/)
+  })
+  it('answers specific questions about a report in context', () => {
+    const { out } = talk(['track my report', 'when did I send it?', 'is there a video?', 'what is its status?'])
+    expect(voice(out[1])).toMatch(/You submitted it/)
+    expect(voice(out[2])).toMatch(/No video is attached/)
+    expect(voice(out[3])).toMatch(/Its status is Under review/)
+  })
+  it('recalls what was asked and recaps the chat', () => {
+    const { out } = talk(['when does the truck come to purok 5', 'is there water in my area?', 'what did I just ask?', 'give me a recap'])
+    expect(voice(out[2])).toMatch(/is there water in my area/i)
+    expect(voice(out[3])).toMatch(/So far we talked about/)
+  })
+  it('lets the frame expire after a few unrelated turns', () => {
+    const { out } = talk(['when does the truck come to purok 5', 'thanks', 'thanks', 'thanks', 'thanks', 'thanks', 'thanks', 'what about tomorrow?'])
+    expect(out[7].topic).not.toBe('ration') // the frame is gone, so "tomorrow" no longer means the truck
+  })
+  it('works in Bisaya and Filipino', () => {
+    const ceb = talk(['unsa ang oras sa trak sa purok 5', 'asa ang hunonganan?', 'unsa ugma?'], { lang: 'ceb' })
+    expect(voice(ceb.out[0])).toMatch(/Purok 5/)
+    expect(voice(ceb.out[1])).toMatch(/Purok 5 community center/)
+    expect(voice(ceb.out[2])).toMatch(/Ugma/)
+    const fil = talk(['anong oras ang trak sa purok 2', 'saan ang mga hintuan?'], { lang: 'fil' })
+    expect(voice(fil.out[1])).toMatch(/Covered court, Purok 2/)
+  })
+  it('answers grounded FAQs without inventing facts', () => {
+    const { out } = talk(['who can see my video?', 'how long until a crew comes?', 'why do you need a video?'])
+    expect(voice(out[0])).toMatch(/Only you and authorized reviewers/)
+    expect(voice(out[1])).toMatch(/does not promise a repair or visit time/)
+    expect(voice(out[2])).toMatch(/five-second/)
+  })
+})

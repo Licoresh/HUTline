@@ -1,0 +1,36 @@
+{
+  "datasetVersion": "iligan-ccc-final-2026-11-27",
+  "generatedFrom": {
+    "city": {
+      "source": "OpenStreetMap relation 3818838 via Overpass API",
+      "snapshot": "2026-11-26T16:46:53Z",
+      "license": "ODbL 1.0 (c) OpenStreetMap contributors",
+      "geometry": "full detail, 1083 vertices",
+      "note": "OSM city limits include municipal waters, so the polygon is larger than the land area."
+    },
+    "barangays": {
+      "source": "CCC_FINAL community-reporting-system/app/assets/iligan-barangays.json (project boundary file, updated 2026-11-27); PSGC adm4 codes",
+      "sourceSha256": "e5b0a7f7ab582cb747140496b39d21aca416f982d47f8a285c95581d4f97f89b",
+      "license": "Project data (the earlier 2023 PSGC file came from faeldon/philippines-json-maps, MIT); provenance of this update not recorded",
+      "geometry": "3268 vertices in total, no overlaps; tighter than the earlier file in urban barangays"
+    }
+  },
+  "crs": "EPSG:4326 (WGS84), coordinates are [longitude, latitude]",
+  "status": "INDICATIVE - not official, not survey grade",
+  "barangayCount": 44,
+  "geometryRepairs": [],
+  "audit": {
+    "invalidPolygons": 0,
+    "overlappingPairs": 0,
+    "overlaps": [],
+    "barangayUnionKm2": 538.4,
+    "cityKm2": 735.6,
+    "cityKm2NotCoveredByBarangays": 251.5,
+    "barangayKm2OutsideCity": 54.4
+  },
+  "knownLimitations": [
+    "Mapped boundary data from a 2023 PSGC snapshot, not a certified legal survey. Points within 25 m of a barangay edge ask the resident to confirm.",
+    "Some outer-city areas and open water are not covered by any barangay polygon; HUTline never assigns the nearest barangay.",
+    "Not an official ICWS or PSA service boundary. Replace with the full-detail PSA/NAMRIA layer (same schema) before any production use."
+  ]
+}

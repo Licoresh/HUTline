@@ -1,0 +1,9 @@
+node_modules
+dist
+data-src/*.geojson
+data-src/osm-*.json
+data-src/psa-*.json
+data-src/*.html
+
+speech/python.path
+speech/__pycache__/
