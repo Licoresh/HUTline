@@ -121,6 +121,12 @@ export function speakableLocal(text: string, lang: Lang): string {
     .trim()
 }
 
+/** Sounds the recogniser writes for a cough, a bark or a hum: nothing to answer. */
+export const isNoiseText = (text: string) => { const t = text.trim().replace(/[^\p{L}\s]/gu, '').trim(); return t.length < 2 || /^(?:h+m+|u+h+|u+m+|a+h+|o+h+|e+h+|m+|w+o+f+|b+a+r+k+|a+r+f+|r+u+f+|b+o+w ?w+o+w+|h+a+|h+u+h+)$/i.test(t) }
+
+/** Talking over HUTTIE only interrupts it when the word "stop" is said ("stop", "stop it", "stop talking", "Huttie stop"). */
+export const isStopCommand = (text: string) => { const w = text.toLowerCase().replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter(Boolean); return w.length > 0 && w.length <= 4 && w.includes('stop') }
+
 /** "stop", "wait", "hunong"… said on its own while HUTTIE talks: it only stops speaking, it is not a question. */
 export const isStopWord = (text: string) => /^(stop|stop it|wait|hold on|enough|ok stop|okay stop|hunong|hunong na|undang|undang na|tama na|sandali|sandali lang|teka|teka lang|hinto|huwag na|ayaw na)[.!? ]*$/i.test(text.trim())
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Lang } from '../types'
-import { RECOG_LANG, isStopWord, newRecognizer, repairPlaces, pickVoice, speakable, speakableLocal, speechInSupported, speechOutSupported, wakeCommand, type SpeechRec } from './voice'
+import { RECOG_LANG, isNoiseText, isStopCommand, isStopWord, newRecognizer, repairPlaces, pickVoice, speakable, speakableLocal, speechInSupported, speechOutSupported, wakeCommand, type SpeechRec } from './voice'
 import { fixSpeech } from './lingo'
 import { checkServer, playVoice, transcribe, type Playback, type ServerStatus } from './speechServer'
 import { startVad, type VadHandle } from './vad'
@@ -33,6 +33,8 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
   const paused = useRef(false)
   const tok = useRef(0) // identifies the utterance currently allowed to resume listening
   const serverBroken = useRef(false)
+  /** HUTTIE is turned down because someone started talking over it; it stops only if that turns out to be speech. */
+  const ducked = useRef(false)
   const tryLang = useRef(RECOG_LANG[lang])
   const restartTimer = useRef(0)
   const onUtt = useRef(onUtterance); onUtt.current = onUtterance
@@ -56,7 +58,14 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
   /** Pauses listening while HUTTIE talks or thinks; the server microphone stays open so resuming is instant. */
   const pauseListening = useCallback(() => { stopBrowserRec(); vad.current?.setPaused(true) }, [stopBrowserRec])
 
+  const duck = useCallback((on: boolean) => {
+    ducked.current = on
+    play.current?.duck(on)
+    if (speechOutSupported() && window.speechSynthesis.speaking) { if (on) window.speechSynthesis.pause(); else window.speechSynthesis.resume() }
+  }, [])
+
   const stopSpeech = useCallback(() => {
+    ducked.current = false
     speaking.current = false; tok.current++
     play.current?.stop(); play.current = null
     setMouth(0)
@@ -104,7 +113,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
   /** One spoken utterance heard by the local server engine. */
   const handleSegment = useCallback(async (wav: Blob) => {
     const m = mode.current
-    if (m === 'off' || speaking.current) return
+    if (m === 'off' || (speaking.current && !ducked.current)) return
     vad.current?.setPaused(true)
     if (m === 'live') { setState('thinking'); setInterim('…') }
     let text = ''
@@ -119,6 +128,11 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     }
     setInterim('')
     if (mode.current !== m) return
+    if (ducked.current) {
+      // Someone made a sound over HUTTIE. Only the word "stop" stops it; anything else (noise, other talk) and it carries on speaking.
+      if (!isStopCommand(text)) { duck(false); vad.current?.setMode('barge'); vad.current?.setPaused(false); setState('speaking'); return }
+      stopSpeech(); vad.current?.setPaused(false); setState('listening'); return
+    }
     if (!text || (m === 'live' && isStopWord(text))) { vad.current?.setPaused(false); setState(m === 'live' ? 'listening' : 'armed'); return }
     if (m === 'live') { onUtt.current(text); return }
     const w = wakeCommand(text)
@@ -126,7 +140,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     if (w.woke) onWk.current(w.command)
     else if (text.split(/\s+/).length >= 2) onWk.current(text)
     else vad.current?.setPaused(false)
-  }, [stopVad])
+  }, [duck, stopSpeech, stopVad])
 
   const beginServer = useCallback((m: 'wake' | 'live') => {
     stopBrowserRec()
@@ -138,13 +152,14 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     startVad({
       onLevel: (v) => setLevel(v),
       onSpeechStart: (barge) => {
-        if (barge) { stopSpeech(); vad.current?.setMode('listen'); setState('listening') } // talking over HUTTIE stops it
+        if (barge) { duck(true); vad.current?.setMode('listen'); setState('listening') } // talking over HUTTIE turns it down at once; it stops if that was speech
         if (mode.current === 'live') setInterim('…')
       },
       onSegment: (wav) => { void handleSegment(wav) },
+      onSpeechEnd: (kept) => { if (!kept && ducked.current) { duck(false); vad.current?.setMode('barge'); setState('speaking') } },
       onNoSignal: () => setError('I can’t hear any sound from your microphone. Check that the right input is chosen in Chrome (lock icon, Site settings, Microphone) and that it isn’t muted.'),
     }).then((h) => { if (tk !== vadTok.current) h.stop(); else vad.current = h }).catch(micError)
-  }, [handleSegment, micError, stopBrowserRec, stopSpeech])
+  }, [duck, handleSegment, micError, stopBrowserRec, stopSpeech])
 
   const beginBrowser = useCallback((m: 'wake' | 'live') => {
     stopBrowserRec()

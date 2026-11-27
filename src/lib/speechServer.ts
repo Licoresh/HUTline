@@ -26,7 +26,7 @@ export async function transcribe(wav: Blob, lang: Lang | 'auto', hint?: Lang): P
   return (j.text ?? '').trim()
 }
 
-export interface Playback { stop(): void }
+export interface Playback { stop(): void; /** Turns the voice down to a whisper (true) or back up (false) without losing its place. */ duck(on: boolean): void }
 /**
  * Speaks `text` with the server voice for `lang`, one sentence at a time: the first sentence starts playing as soon as it is
  * ready while the next one is prepared. onStart fires when sound begins, onEnd when it all finishes (or stops part-way);
@@ -37,6 +37,7 @@ export function playVoice(text: string, lang: Lang, o: { onStart: () => void; on
   let stopped = false
   let started = false
   let current: HTMLAudioElement | undefined
+  let ducked = false
   let stopMeter: (() => void) | undefined
   const part = (k: number) => fetch('/speech/tts', { method: 'POST', body: JSON.stringify({ text: parts[k], lang }), headers: { 'Content-Type': 'application/json' } })
     .then((r) => { if (!r.ok) throw new Error(`tts ${r.status}`); return r.blob() })
@@ -50,6 +51,7 @@ export function playVoice(text: string, lang: Lang, o: { onStart: () => void; on
         const url = URL.createObjectURL(blob)
         const a = new Audio(url)
         current = a
+        a.volume = ducked ? 0.08 : 1
         stopMeter?.(); stopMeter = o.onLevel ? meter(a, o.onLevel) : undefined
         await new Promise<void>((resolve, reject) => {
           a.onplay = () => { if (!started) { started = true; o.onStart() } }
@@ -68,7 +70,7 @@ export function playVoice(text: string, lang: Lang, o: { onStart: () => void; on
       if (!started && o.onError) o.onError(); else o.onEnd()
     }
   })()
-  return { stop: () => { stopMeter?.(); if (stopped) return; stopped = true; if (current) { current.onended = null; current.onerror = null; current.pause() } } }
+  return { duck: (on) => { ducked = on; if (current) current.volume = on ? 0.08 : 1 }, stop: () => { stopMeter?.(); if (stopped) return; stopped = true; if (current) { current.onended = null; current.onerror = null; current.pause() } } }
 }
 
 /** Loudness of what an audio element is playing (0 to 1), for lip-sync. Returns a function that stops measuring. */

@@ -10,6 +10,8 @@ export interface VadOptions {
   onSpeechStart?: (barge: boolean) => void
   /** The microphone is open but has produced (almost) no sound for several seconds: wrong input device, muted, or blocked by the OS. */
   onNoSignal?: () => void
+  /** A stretch of speech-like sound ended. `kept` is false when it was too short to be a sentence (a bark, a cough, a door). */
+  onSpeechEnd?: (kept: boolean) => void
 }
 
 const FRAME = 1024 // about 21 ms a frame: talking over HUTTIE is noticed within roughly 50 ms
@@ -68,13 +70,17 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
   let silent = 0
   let voicedMs = 0
   let seg: Float32Array[] | null = null
+  let fromBarge = false // the sentence being recorded began while HUTTIE was speaking: it is probably just "stop", so it ends and counts sooner
   let pre: Float32Array[] = []
 
   const finish = () => {
     const frames = seg
     seg = null; pre = []; loud = 0; silent = 0
     const voiced = voicedMs; voicedMs = 0
-    if (frames && voiced >= MIN_VOICED_MS) opt.onSegment(encodeWav(frames, rate))
+    const kept = !!frames && voiced >= (fromBarge ? 200 : MIN_VOICED_MS)
+    fromBarge = false
+    if (kept) opt.onSegment(encodeWav(frames!, rate))
+    if (frames) opt.onSpeechEnd?.(kept)
   }
 
   proc.onaudioprocess = (e) => {
@@ -103,7 +109,7 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
       if (barge && grace > 0) grace -= frameMs
       if (rms > thr && !(barge && grace > 0)) {
         loud++
-        if (loud >= needFrames) { seg = [...pre]; silent = 0; voicedMs = frameMs * needFrames; opt.onSpeechStart?.(barge) }
+        if (loud >= needFrames) { seg = [...pre]; silent = 0; voicedMs = frameMs * needFrames; fromBarge = barge; opt.onSpeechStart?.(barge) }
       } else {
         loud = 0
         if (barge) {
@@ -115,7 +121,7 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
     }
     seg.push(x)
     if (rms > thr) { silent = 0; voicedMs += frameMs } else silent += frameMs
-    if (silent >= SILENCE_MS || seg.length * frameMs >= MAX_MS) finish()
+    if (silent >= (fromBarge ? 380 : SILENCE_MS) || seg.length * frameMs >= (fromBarge ? 3500 : MAX_MS)) finish()
   }
 
   return {
