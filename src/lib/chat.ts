@@ -12,7 +12,7 @@ import { chipsFor, faqAnswer, lastQuestionVoice, noticeQA, rationQA, recapVoice,
 export type Topic = 'howto' | 'report' | 'status' | 'schedule' | 'ration' | 'notices'
 export interface ChatCtx { lang: Lang; areaPsgc?: string; signedIn: boolean; reports: Report[]; now: number; lastTopic?: Topic; lastPsgc?: string; memory?: Memory; draftActive?: boolean }
 /** `voice` is the full script read aloud (the cards show the same details on screen). `command` is something the app should do. */
-export interface ChatReply { followUps?: string[]; understood?: string; lang?: Lang; place?: string; topic?: Topic; text: string; voice?: string; command?: 'use-location' | 'record-video' | 'stop'; silent?: boolean; memory?: Memory; cards?: ChatCard[]; actions?: ChatAction[]; sources?: string[]; draft?: Partial<ReportDraft> }
+export interface ChatReply { draftPatch?: Partial<ReportDraft>; followUps?: string[]; understood?: string; lang?: Lang; place?: string; topic?: Topic; text: string; voice?: string; command?: 'use-location' | 'record-video' | 'stop' | 'open-map'; silent?: boolean; memory?: Memory; cards?: ChatCard[]; actions?: ChatAction[]; sources?: string[]; draft?: Partial<ReportDraft> }
 
 export { norm }
 
@@ -33,6 +33,8 @@ const RX = {
   ref: /\bhut [a-z0-9]{6}\b/,
   track: /\b(track|nareport ko na|nareport na|na report ko|gi ?report nako|gireport na|nakareport|my reports?|status of my|status ng report|report ko|ako(ng)? report|akong report|giunsa na ang report|asa na (ang )?(akong )?report|kumusta ang report|unsa na (ang )?(akong )?report|nasaan na ang report)\b/,
   leak: /\b(leak\w*|tagas|tulo|nagtulo|tumutulo|tinulo|burst|sabog|basag|pumutok|nabuak|buak|nag ?buak|butas|nadaot nga tubo|nag ?agas|agas|lagas|bumubuhos|nag ?bukal|bukal|pumapatak)\b/,
+  detail: /\b(details?|detalye|detalyes)\b/,
+  pin: /\b(pin ?point|pin|i-?pin|locate|ilagay|ibutang|ibutang ang pin|mark)\b/,
   dup: /\b(duplicate|duplicated|doble|already (?:reported|there|made)|someone (?:reported|already)|anyone (?:reported|else)|has anyone|did anyone|any report|same report|nag ?report na|naay nag ?report|may nag ?report|nareport na|gi ?report na|naa na bay report|may report na ba)\b/,
   report: /\b(report|ireport|i report|complain\w*|reklamo|ireklamo|ipasabot|isumbong|sumbong|ipaalam|ipahibalo|pahibalo sa problema|mag ?report)\b/,
   quality: /\b(dirty|brown|muddy|smell\w*|amoy|baho|mabaho|lami|duga|burak|marumi|maputik|kulay|safe to drink|inom|mainom|potable|inumin|mahugaw|hugaw|labong|daok|maulap|cloudy|kolor|may kulay|lahi ang lami)\b/,
@@ -153,6 +155,18 @@ const T = {
     a: { start: 'Magsugod og report', record: 'Mag-record og video', confirm: 'Kumpirmaha ang lokasyon', review: 'Ipadayon ang draft', signIn: 'Mag-sign in', updates: 'Ablihi ang Updates', schedule: 'Ablihi ang Iskedyul', area: 'Pagpili og barangay' },
   },
 } as const
+
+/**
+ * The text the person dictated as the report detail: only what follows "detail is", "the detail", "for the detail",
+ * "detalye" and so on, cut off before the next field ("and the problem is …", "and the location …").
+ */
+export function detailText(input: string): string {
+  const m = input.match(/\b(?:details?|detalye|detalyes)\b\s*(?:is|are|ay|kay|nga|na|:|-|=|about|tungkol sa|bahin sa|regarding|that|should be)?\s*(.+)$/i)
+  if (!m) return ''
+  let s = m[1].split(/[\s,.]*\b(?:and|then|also|tapos|ug|at)\s+(?:the\s+|ang\s+)?(?:problem|location|video|issue|type)\b/i)[0]
+  s = s.replace(/^[\s,.:;-]+|[\s,.]+$/g, '')
+  return s.length < 2 ? '' : s.charAt(0).toUpperCase() + s.slice(1)
+}
 
 /**
  * The problem as the person said it, without the request around it:
@@ -277,6 +291,20 @@ function core(input: string, ctx: ChatCtx): ChatReply {
     return { text: tr.video, actions: [{ id: 'record-video', label: tr.a.record }], sources: ['HUTline evidence guidance'] }
   }
 
+  // 1b2. Working on a draft that is already open: "the detail is …", "pin it in Suarez"
+  if (ctx.draftActive && !RX.leak.test(t) && !RX.nowater.test(t) && !RX.pressure.test(t)) {
+    const detail = RX.detail.test(t) ? detailText(input) : ''
+    const wantsPin = RX.pin.test(t) && /\b(location|lokasyon|map|mapa|barangay|pin)\b/.test(t)
+    if (detail || wantsPin) {
+      const where = mentioned ? brgyName(mentioned) : ''
+      const say = [
+        detail ? (ctx.lang === 'en' ? `I put “${detail}” in the details.` : ctx.lang === 'fil' ? `Inilagay ko ang “${detail}” sa mga detalye.` : `Gibutang nako ang “${detail}” sa mga detalye.`) : '',
+        wantsPin ? (ctx.lang === 'en' ? `${where ? `I’ll open the map at ${where}` : 'I’ll open the map'}. Move the pin onto the exact spot and confirm it.` : ctx.lang === 'fil' ? `${where ? `Bubuksan ko ang mapa sa ${where}` : 'Bubuksan ko ang mapa'}. Ilagay ang pin sa eksaktong lugar at kumpirmahin.` : `${where ? `Ablihan nako ang mapa sa ${where}` : 'Ablihan nako ang mapa'}. Ibutang ang pin sa eksaktong lugar ug kumpirmaha.`) : '',
+      ].filter(Boolean).join(' ')
+      return { topic: 'report', text: say, voice: say, place: mentioned, command: wantsPin ? 'open-map' : undefined, draftPatch: { ...(detail ? { description: detail.slice(0, 280) } : {}), ...(mentioned ? { suggestedBarangay: mentioned } : {}) }, sources: ['Your message (draft only, nothing submitted)'] }
+    }
+  }
+
   // 1c. Duplicate awareness: "has anyone reported this?" and "is this report a duplicate?"
   if (RX.dup.test(t)) {
     if (!psgc) return needArea()
@@ -297,7 +325,7 @@ function core(input: string, ctx: ChatCtx): ChatReply {
       const msg = dupVoice(ctx.lang, early, brgyName(dupArea!))
       return { topic: 'report', text: msg, voice: msg, place: dupArea, cards: early.kind === 'notice' ? [{ type: 'notice', id: early.notice.id }] : undefined, sources: ['Active notices and open reports'] }
     }
-    const draft: Partial<ReportDraft> = { category, description: category ? problemText(input).slice(0, 280) : '', suggestedBarangay: mentioned, from: 'chat' } // no recognised problem: never copy the request into the details
+    const draft: Partial<ReportDraft> = { category, description: detailText(input).slice(0, 280), suggestedBarangay: mentioned, from: 'chat' } // the details are only what the person dictates after "detail is…"
     return {
       topic: 'report',
       voice: category ? sc.draftSaid(catLabel(category), mentioned ? brgyName(mentioned) : '') : tr.draftNoCat,

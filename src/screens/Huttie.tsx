@@ -126,11 +126,17 @@ export function Huttie() {
       const continuing = !!(d.location || d.evidence) && !!d.category && d.category === r.draft?.category
       if (r.draft && !continuing) { setDraft(null); setDraft(r.draft) }
       if (r.draft) setDraftOpen(true)
+      if (r.draftPatch) { setDraft(r.draftPatch); setDraftOpen(true) }
       setBusy(false)
       sleepTimer.current = window.setTimeout(() => setAwake(false), 9000)
 
       // things the app does for the person
       if (r.command === 'stop') return
+      if (r.command === 'open-map') {
+        say(r.text, lang, spoken, r.voice)
+        window.setTimeout(() => { closeVoice(); push({ name: 'locate' }) }, spoken ? 4500 : 600)
+        return
+      }
       if (r.command === 'use-location') { void locateNow(lang, spoken || voiceOpen); return }
       if (r.command === 'record-video') {
         say(r.text, lang, spoken, r.voice)
