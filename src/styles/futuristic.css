@@ -886,3 +886,7 @@ button.fstep__btn:hover .fstep__l { color: var(--c-teal-700); text-decoration: u
 .vmode__caption--hidden { visibility: hidden; }
 .vmode__sub { position: absolute; left: var(--s-3); right: var(--s-3); bottom: var(--s-3); z-index: 40; margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-m); background: rgb(4 10 22 / 0.5); backdrop-filter: blur(3px); color: var(--c-text); opacity: 0.72; font-size: var(--fs-secondary); line-height: 1.4; text-align: center; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; max-height: 5.6em; overflow: hidden; }
 .vmode__sub > span { display: block; max-height: 100%; overflow: hidden; }
+
+/* the subtitle on the cards follows the theme, so it stays readable in light and dark */
+.vmode__sub { background: color-mix(in srgb, var(--c-surface) 86%, transparent); border: 1px solid var(--c-line); color: var(--c-text); opacity: 0.88; backdrop-filter: blur(6px); }
+:root[data-theme='light'] .vmode__sub { background: color-mix(in srgb, #ffffff 90%, transparent); color: #0b1c2e; opacity: 0.92; box-shadow: 0 2px 10px rgb(11 28 46 / 0.12); }
