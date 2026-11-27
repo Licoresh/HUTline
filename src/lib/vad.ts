@@ -88,9 +88,9 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
     // Background level: follows the quiet parts quickly and creeps up slowly, so a fan or a noisy room is learned and never counts as speech.
     if (!barge) noise = rms < noise * 1.6 ? noise * 0.9 + rms * 0.1 : noise * 1.003
     // Speech starts above `on` and only counts as continuing above the lower `off` (hysteresis), so the end of a sentence is found.
-    const on = barge ? Math.max(0.028, echo * 3) : Math.max(0.012, noise * 3.5)
+    const on = barge ? Math.max(0.02, echo * 2.6) : Math.max(0.012, noise * 3.5)
     const thr = seg ? (barge ? on * 0.6 : Math.max(0.008, noise * 2.2)) : on
-    const needFrames = barge ? 3 : 2
+    const needFrames = 2
     if (!seg) {
       pre.push(x)
       if (pre.length > 10) pre.shift()
@@ -106,7 +106,8 @@ export async function startVad(opt: VadOptions): Promise<VadHandle> {
   }
 
   return {
-    setMode: (m) => { mode = m; seg = null; pre = []; loud = 0; silent = 0; voicedMs = 0 },
+    // Switching from interrupting to listening keeps the sentence already being said, so its first words are not lost.
+    setMode: (m) => { if (m === 'listen' && mode === 'barge' && seg) { mode = m; silent = 0; return } mode = m; seg = null; pre = []; loud = 0; silent = 0; voicedMs = 0 },
     setPaused: (p) => { paused = p; if (p) { seg = null; pre = []; loud = 0; silent = 0; voicedMs = 0; opt.onLevel?.(0) } },
     stop: () => {
       paused = true
