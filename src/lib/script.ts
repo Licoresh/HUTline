@@ -2,7 +2,7 @@ import type { Lang, Report } from '../types'
 import { ANNOUNCEMENTS, STATUS_LABEL, annById, brgyName, catLabel, hasSchedule, nextRationTrip, noticesFor, phaseOf, rationFor, serviceFor, supplyOutage, windowsOn, type RationRow } from '../data/sample'
 import { fmtDayTime, fmtTime, relDayTimeMid } from './time'
 import { AREA_WIDE, openReportsIn, type Duplicate } from './dedupe'
-import type { Category, PublicReport } from '../types'
+import type { Category, PublicReport, ReportDraft } from '../types'
 
 /**
  * Full spoken answers. A card on screen shows the details; these scripts say them out loud (HUTTIE reads on until interrupted).
@@ -326,6 +326,55 @@ const DUP = {
     community: (b: string, status: string) => `Naay silingan sa ${b} nga nag-report na sa parehas nga problema duol, ug bukas pa kini, kahimtang ${status}. Dili ko maghimo og doble. Kung lahi ang lugar sa imo, pilia ang bag-ong lokasyon.`,
   },
 } as const
+const DRAFTV = {
+  en: {
+    none: 'You have no draft yet. Say “create me a report” and tell me the problem, and I’ll start one.',
+    head: 'Here is your draft. It is not submitted.',
+    problem: (c: string) => `The problem is ${c}.`, noProblem: 'The problem type is not chosen yet.',
+    detail: (d: string) => `The details say: ${d}.`, noDetail: 'There are no details yet.',
+    loc: (b: string, gps: boolean) => `The location is confirmed in ${b}${gps ? ' by GPS' : ''}.`, sugg: (b: string) => `The location is not confirmed yet; the map will open at ${b}.`, noLoc: 'The location is not set yet.',
+    vid: { yes: 'A video is attached.', skip: 'You are continuing without a video.', no: 'No video is added yet.' },
+    todo: (x: string[]) => `Still to do: ${x.join(', ')}.`, done: 'Everything needed is filled in. You can review and submit.',
+    steps: { problem: 'choose the type of problem', detail: 'add details', loc: 'confirm the location', vid: 'add a video or say why not' },
+  },
+  fil: {
+    none: 'Wala ka pang draft. Sabihin mong “gumawa ka ng ulat” at ang problema, at sisimulan ko.',
+    head: 'Narito ang draft mo. Hindi pa ito naisusumite.',
+    problem: (c: string) => `Ang problema ay ${c}.`, noProblem: 'Wala pang napiling uri ng problema.',
+    detail: (d: string) => `Ang mga detalye: ${d}.`, noDetail: 'Wala pang detalye.',
+    loc: (b: string, gps: boolean) => `Kumpirmado ang lokasyon sa ${b}${gps ? ' gamit ang GPS' : ''}.`, sugg: (b: string) => `Hindi pa kumpirmado ang lokasyon; bubuksan ang mapa sa ${b}.`, noLoc: 'Wala pang lokasyon.',
+    vid: { yes: 'May nakalakip na video.', skip: 'Magpapatuloy ka nang walang video.', no: 'Wala pang video.' },
+    todo: (x: string[]) => `Kulang pa: ${x.join(', ')}.`, done: 'Kumpleto na ang kailangan. Maaari mo nang suriin at isumite.',
+    steps: { problem: 'pumili ng uri ng problema', detail: 'magdagdag ng detalye', loc: 'kumpirmahin ang lokasyon', vid: 'magdagdag ng video o sabihin kung bakit wala' },
+  },
+  ceb: {
+    none: 'Wala pa kay draft. Isulti ang “himoi ko og report” ug ang problema, ug sugdan nako.',
+    head: 'Ania ang imong draft. Wala pa kini gisumiter.',
+    problem: (c: string) => `Ang problema kay ${c}.`, noProblem: 'Wala pa napili ang matang sa problema.',
+    detail: (d: string) => `Ang mga detalye: ${d}.`, noDetail: 'Wala pay detalye.',
+    loc: (b: string, gps: boolean) => `Kumpirmado ang lokasyon sa ${b}${gps ? ' gamit ang GPS' : ''}.`, sugg: (b: string) => `Wala pa makumpirma ang lokasyon; ablihan ang mapa sa ${b}.`, noLoc: 'Wala pay lokasyon.',
+    vid: { yes: 'Naay gilakip nga video.', skip: 'Magpadayon ka nga walay video.', no: 'Wala pay video.' },
+    todo: (x: string[]) => `Kulang pa: ${x.join(', ')}.`, done: 'Kompleto na ang gikinahanglan. Pwede na nimo susihon ug isumiter.',
+    steps: { problem: 'pilia ang matang sa problema', detail: 'dugangi og detalye', loc: 'kumpirmaha ang lokasyon', vid: 'dugangi og video o isulti kung nganong wala' },
+  },
+} as const
+/** Reads the open report draft aloud: what is filled in and what is still missing. */
+export function draftVoice(lang: Lang, d: ReportDraft | undefined): string {
+  const L = DRAFTV[lang]
+  if (!d || !(d.category || d.description || d.location || d.suggestedBarangay || d.evidence || d.from === 'chat')) return L.none
+  const todo: string[] = []
+  const parts: string[] = [L.head]
+  parts.push(d.category ? L.problem(catLabel(d.category)) : L.noProblem); if (!d.category) todo.push(L.steps.problem)
+  parts.push(d.description.trim() ? L.detail(d.description.trim()) : L.noDetail); if (!d.description.trim()) todo.push(L.steps.detail)
+  if (d.location) parts.push(L.loc(d.location.barangayName, d.location.method === 'gps'))
+  else { parts.push(d.suggestedBarangay ? L.sugg(brgyName(d.suggestedBarangay)) : L.noLoc); todo.push(L.steps.loc) }
+  const ev = d.evidence
+  if (ev?.confirmed) parts.push(ev.kind === 'none' ? L.vid.skip : L.vid.yes)
+  else { parts.push(L.vid.no); todo.push(L.steps.vid) }
+  parts.push(todo.length ? L.todo(todo) : L.done)
+  return parts.join(' ')
+}
+
 const DUPQ = {
   en: {
     none: (b: string, c: string) => `I can’t see an open ${c} report or a notice for ${b} that matches. If you’re affected, go ahead and report it.`,

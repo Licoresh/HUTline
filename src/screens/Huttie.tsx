@@ -33,7 +33,9 @@ export function Huttie() {
   useEffect(() => { alive.current = true; return () => { alive.current = false; window.clearTimeout(sleepTimer.current); resetChat() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const draftActive = !!(s.draft.category || s.draft.description || s.draft.from === 'chat')
-  const env = () => ({ draftActive, lang: s.lang, areaPsgc: s.areaPsgc, signedIn: s.user === 'resident', reports: visibleReports, now: Date.now() })
+  const [draftOpen, setDraftOpen] = useState(false)
+  const [showcaseId, setShowcaseId] = useState<string>() // last reply whose cards are shown over the call; cleared when closed
+  const env = () => ({ draft: s.draft, panel: draftOpen && draftActive ? ('draft' as const) : showcaseId ? ('show' as const) : undefined, draftActive, lang: s.lang, areaPsgc: s.areaPsgc, signedIn: s.user === 'resident', reports: visibleReports, now: Date.now() })
   const ctx = () => ({ ...env(), lastTopic: conv.current.lastTopic, lastPsgc: conv.current.lastPsgc, memory: conv.current.memory })
   const remember = (v: string) => { conv.current = { ...conv.current, memory: { ...conv.current.memory, voice: v } } }
   const greeting = useMemo<ChatMessageData>(() => ({ id: 'hello', role: 'hut', text: respond('hello', ctx()).text, at: new Date().toISOString() }), [s.lang]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -48,8 +50,6 @@ export function Huttie() {
 
   const fromVoice = useRef(false)
   const [voiceOpen, setVoiceOpen] = useState(false)
-  const [draftOpen, setDraftOpen] = useState(false)
-  const [showcaseId, setShowcaseId] = useState<string>() // last reply whose cards are shown over the call; cleared when closed
   const [locating, setLocating] = useState(false)
   const [replyLang, setReplyLang] = useState<Lang>(s.lang)
   // The local speech server (Bisaya and Tagalog voices) is optional; without it the browser's own voices are used.
@@ -71,7 +71,7 @@ export function Huttie() {
     },
   })
   voiceRef.current = voice
-  const openVoice = () => { setVoiceOpen(true); void voice.startLive() }
+  const openVoice = () => { setVoiceOpen(true); if (draftActive) setDraftOpen(true); void voice.startLive() } // a saved draft shows over the call straight away
   const closeVoice = () => { voice.endLive(); setVoiceOpen(false); setDraftOpen(false) }
   const showcaseMsg = showcaseId ? s.chat.find((m) => m.id === showcaseId) : undefined
   const dupNow = s.draft.location ? checkDuplicate() : null
@@ -132,6 +132,8 @@ export function Huttie() {
 
       // things the app does for the person
       if (r.command === 'stop') return
+      if (r.command === 'close-panel') { setDraftOpen(false); setShowcaseId(undefined); say(r.text, lang, spoken, r.voice); return }
+      if (r.command === 'show-draft') { setDraftOpen(true); setShowcaseId(undefined); say(r.text, lang, spoken, r.voice); return }
       if (r.command === 'open-map') {
         say(r.text, lang, spoken, r.voice)
         window.setTimeout(() => { closeVoice(); push({ name: 'locate' }) }, spoken ? 4500 : 600)
