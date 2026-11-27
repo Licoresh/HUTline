@@ -28,11 +28,21 @@ MODELS = Path(os.environ.get("HUTLINE_MODELS", Path.home() / "hutline-speech" / 
 VOICES = {"ceb": "mms-tts-ceb", "fil": "mms-tts-tgl"}  # app language -> voice folder
 # Whisper has no Cebuano; Tagalog is the closest language it knows, so Bisaya is decoded with the Tagalog setting.
 WHISPER_LANG = {"en": "en", "fil": "tl", "ceb": "tl"}
-# Words HUTTIE hears most. Nudges the recogniser towards them.
+# Words HUTTIE hears most, plus every barangay name, so "Tibanga" is not heard as "tibay". Whisper uses this as a vocabulary hint.
+def _barangay_names() -> str:
+    import json
+    try:
+        data = json.loads((Path(__file__).resolve().parent.parent / "src" / "data" / "barangays.json").read_text(encoding="utf-8"))
+        return ", ".join(b["name"] for b in data)
+    except Exception:
+        return "Tibanga, Suarez, Pala-o, Mahayahay, Poblacion"
+
+
+_NAMES = _barangay_names()
 PROMPT = {
-    "en": "HUTTIE, Tibanga, Iligan City, water, no water, supply schedule, ration, water truck, leak, report.",
-    "fil": "HUTTIE, Tibanga, Iligan, tubig, walang tubig, iskedyul, rasyon, trak ng tubig, tagas, ireport.",
-    "ceb": "HUTTIE, Tibanga, Iligan, tubig, walay tubig, iskedyul, rasyon, trak sa tubig, tagas, i-report, naay, unsa, kanus-a.",
+    "en": f"HUTTIE. Barangays of Iligan City: {_NAMES}. Water, no water, supply schedule, ration, water truck, purok, leak, report.",
+    "fil": f"HUTTIE. Mga barangay ng Iligan: {_NAMES}. Tubig, walang tubig, iskedyul, rasyon, trak ng tubig, purok, tagas, ireport.",
+    "ceb": f"HUTTIE. Mga barangay sa Iligan: {_NAMES}. Tubig, walay tubig, iskedyul, rasyon, trak sa tubig, purok, tagas, i-report, naay, unsa, kanus-a.",
 }
 
 app = FastAPI(title="HUTline speech")
@@ -120,19 +130,32 @@ def _transcribe(data: bytes, lang: str) -> dict:
         os.unlink(path)
     if len(audio) < 16000 * 0.3:
         return {"text": "", "ms": 0, "lang": lang}
+    def run(key: str, code: str, prompt: str):
+        segs, _ = stt_model(key).transcribe(
+            audio, language=code, initial_prompt=prompt,
+            beam_size=1, vad_filter=True, condition_on_previous_text=False,
+        )
+        segs = list(segs)
+        text = " ".join(x.text.strip() for x in segs).strip()
+        score = sum(x.avg_logprob for x in segs) / len(segs) if segs else -9.0
+        return text, score
+
     if lang == "auto":
-        # Whisper cannot name Cebuano, so choose between English and Tagalog (Bisaya sounds closest to Tagalog to it).
+        # The Bisaya/Tagalog model turns English into nonsense and the English model does the same to Bisaya, and Whisper cannot
+        # name Cebuano. So when the language is unclear, decode with both and keep the one the model is more confident about.
         _, _, probs = stt_model("base").detect_language(audio)
-        p = dict(probs)
-        # English is only chosen when the detector is confident (clear English scores 0.97+); anything else goes to the Bisaya/Tagalog model.
-        lang = "en" if p.get("en", 0) >= 0.5 else "ceb"
-    # English uses the fast base model; Bisaya and Tagalog use the Cebuano fine-tune (WER about 17% / 22% vs 65% / 52% for base).
-    model = stt_model("base" if lang == "en" else "ceb")
-    segs, _ = model.transcribe(
-        audio, language=WHISPER_LANG.get(lang, "en"), initial_prompt=PROMPT.get(lang, PROMPT["en"]),
-        beam_size=1, vad_filter=True, condition_on_previous_text=False,
-    )
-    text = " ".join(x.text.strip() for x in segs).strip()
+        p_en = dict(probs).get("en", 0)
+        if p_en >= 0.9:
+            text, _ = run("base", "en", PROMPT["en"]); lang = "en"
+        else:
+            et, es = run("base", "en", PROMPT["en"])
+            ct, cs = run("ceb", "tl", PROMPT["ceb"])
+            lang, text = ("en", et) if es + 0.35 * p_en >= cs else ("ceb", ct)
+    elif lang == "en":
+        text, _ = run("base", "en", PROMPT["en"])
+    else:
+        # Bisaya and Tagalog use the Cebuano fine-tune (WER about 17% / 22% vs 65% / 52% for base).
+        text, _ = run("ceb", "tl", PROMPT.get(lang, PROMPT["ceb"]))
     return {"text": text, "ms": int((time.time() - t0) * 1000), "lang": lang}
 
 

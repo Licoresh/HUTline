@@ -121,7 +121,9 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
     if (!text || (m === 'live' && isStopWord(text))) { vad.current?.setPaused(false); setState(m === 'live' ? 'listening' : 'armed'); return }
     if (m === 'live') { onUtt.current(text); return }
     const w = wakeCommand(text)
+    // The person turned the microphone on and spoke: open the call even if the wake phrase was misheard.
     if (w.woke) onWk.current(w.command)
+    else if (text.split(/\s+/).length >= 2) onWk.current(text)
     else vad.current?.setPaused(false)
   }, [stopVad])
 
@@ -160,6 +162,7 @@ export function useVoice({ lang, onUtterance, onWake, server, onServer }: { lang
       if (m === 'live') { if (isStopWord(text)) return; stopBrowserRec(); setInterim(''); setState('thinking'); onUtt.current(text); return }
       const w = wakeCommand(text)
       if (w.woke) { setInterim(''); onWk.current(w.command) }
+      else if (text.split(/\s+/).length >= 2) { setInterim(''); onWk.current(text) }
     }
     r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') micError({ name: 'NotAllowedError' })

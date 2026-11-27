@@ -38,7 +38,13 @@ export function Huttie() {
   const remember = (v: string) => { conv.current = { ...conv.current, memory: { ...conv.current.memory, voice: v } } }
   const greeting = useMemo<ChatMessageData>(() => ({ id: 'hello', role: 'hut', text: respond('hello', ctx()).text, at: new Date().toISOString() }), [s.lang]) // eslint-disable-line react-hooks/exhaustive-deps
   const msgs = [greeting, ...s.chat]
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [s.chat.length, busy])
+  // A new HUTTIE reply opens at its first line (so long answers are read from the top); your own message and the typing dots stay at the bottom.
+  useEffect(() => {
+    const box = end.current?.parentElement
+    if (!box) return
+    if (!busy && s.chat[s.chat.length - 1]?.role === 'hut') { const m = box.querySelectorAll(':scope > .msg'); m[m.length - 1]?.scrollIntoView({ block: 'start' }) }
+    else end.current?.scrollIntoView({ block: 'end' })
+  }, [s.chat.length, busy]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const fromVoice = useRef(false)
   const [voiceOpen, setVoiceOpen] = useState(false)
