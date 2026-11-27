@@ -143,7 +143,6 @@ export function VoiceMode({ state, interim, question, answer, reading, error, la
                   <h2 className="h-comp">{card.title}</h2>
                   {isDraft && <span className="vdraft__tag">Not submitted</span>}
                   <span className="vcard__sp" />
-                  {depth === 0 && state === 'speaking' && <button className="vpanel__stop" onClick={onInterrupt}>Stop</button>}
                   <button className="vpanel__x" onClick={(e) => { e.stopPropagation(); onClosePanel?.(id) }} aria-label={`Close ${card.title}`}><Icon name="close" size={18} /></button>
                 </header>
                 {depth === 0 && <div className="vcard__body">{isDraft && draft ? <DraftBody draft={draft} locating={locating} dup={dup} onDup={onDup} onDescription={onDescription} onUseLocation={onUseLocation} onMap={onMap} onRecord={onRecord} onReview={onReview} /> : card.node}</div>}
