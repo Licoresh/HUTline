@@ -201,7 +201,7 @@ function RvHead({ id, icon, title, onEdit }: { id: string; icon: IconName; title
   )
 }
 function Review() {
-  const { s, now, push, replace, submit, boundaries } = useApp()
+  const { s, now, push, replace, submit, boundaries, goHome } = useApp()
   const d = s.draft
   const checkDuplicate = useDuplicateCheck()
   const [err, setErr] = useState<{ reason: string }>()
@@ -245,6 +245,7 @@ function Review() {
       footer={
         <>
           <PrimaryButton block icon={guest ? 'user' : 'send'} disabled={!ready || busy} onClick={go}>{guest ? 'Sign in to submit' : busy ? 'Submitting…' : 'Confirm and submit'}</PrimaryButton>
+          {dup && <TertiaryButton icon="home" onClick={goHome}>Back to home</TertiaryButton>}
           <p className="meta row" style={{ gap: 6 }}><Icon name="lock" size={14} />Your location and video are private. Only you and authorized reviewers can see them.</p>
         </>
       }
@@ -314,8 +315,8 @@ function DuplicateStep() {
     <Screen
       header={head('Already reported', 3)}
       footer={
-        dup.kind === 'notice' ? <><PrimaryButton block icon="bell" onClick={() => push({ name: 'notice', id: dup.notice.id })}>Read the full notice</PrimaryButton>{different}<TertiaryButton onClick={discard}>Discard this draft</TertiaryButton></>
-        : dup.kind === 'mine' ? <><PrimaryButton block icon="clipboard" onClick={() => push({ name: 'reportDetail', ref: dup.report.ref })}>Open my report</PrimaryButton><SecondaryButton block icon="pin" onClick={() => replace({ name: 'locate' })}>It’s a different spot</SecondaryButton><TertiaryButton onClick={discard}>Discard this draft</TertiaryButton></>
+        dup.kind === 'notice' ? <><PrimaryButton block icon="bell" onClick={() => push({ name: 'notice', id: dup.notice.id })}>Read the full notice</PrimaryButton>{different}<TertiaryButton icon="home" onClick={goHome}>Back to home (keep draft)</TertiaryButton><TertiaryButton onClick={discard}>Discard this draft</TertiaryButton></>
+        : dup.kind === 'mine' ? <><PrimaryButton block icon="clipboard" onClick={() => push({ name: 'reportDetail', ref: dup.report.ref })}>Open my report</PrimaryButton><SecondaryButton block icon="pin" onClick={() => replace({ name: 'locate' })}>It’s a different spot</SecondaryButton><TertiaryButton icon="home" onClick={goHome}>Back to home (keep draft)</TertiaryButton><TertiaryButton onClick={discard}>Discard this draft</TertiaryButton></>
         : <><PrimaryButton block icon="check" onClick={discard}>Got it, I won’t send this</PrimaryButton><SecondaryButton block icon="pin" onClick={() => replace({ name: 'locate' })}>It’s a different spot</SecondaryButton>{different}</>
       }
     >
