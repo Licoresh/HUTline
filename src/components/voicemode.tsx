@@ -15,6 +15,8 @@ interface Props {
   interim: string
   question?: string
   answer?: string
+  /** The sentence HUTTIE is reading right now; the subtitle shows this while it speaks. */
+  reading?: string
   error?: string
   lang: Lang
   speechOut: boolean
@@ -77,7 +79,7 @@ function DraftBody({ draft, locating, dup, onDup, onDescription, onUseLocation, 
 }
 
 /** Full-screen spoken conversation, separate from the text chat. The text of the exchange also lands in the chat thread. */
-export function VoiceMode({ state, interim, question, answer, error, lang, speechOut, engine, level, mouth, needsServer, draft, locating, dup, onDup, onMute, onInterrupt, onClose, onDescription, onUseLocation, onMap, onRecord, onReview, stack = [], showcases = {}, onFront, onClosePanel }: Props) {
+export function VoiceMode({ state, interim, question, answer, reading, error, lang, speechOut, engine, level, mouth, needsServer, draft, locating, dup, onDup, onMute, onInterrupt, onClose, onDescription, onUseLocation, onMap, onRecord, onReview, stack = [], showcases = {}, onFront, onClosePanel }: Props) {
   const { overlay } = useLayout()
   const capRef = useRef<HTMLParagraphElement>(null)
   const [blocked, setBlocked] = useState(false)
@@ -87,7 +89,7 @@ export function VoiceMode({ state, interim, question, answer, error, lang, speec
     check()
     window.addEventListener('resize', check)
     return () => window.removeEventListener('resize', check)
-  }, [stack.length, state, interim, answer, question, error])
+  }, [stack.length, state, interim, answer, reading, question, error])
   if (!overlay) return null
   const status = state === 'listening' ? 'Listening…'
     : state === 'thinking' ? 'Thinking…'
@@ -95,9 +97,12 @@ export function VoiceMode({ state, interim, question, answer, error, lang, speec
     : state === 'paused' ? 'Microphone is off'
     : 'Getting ready…'
   const hint = state === 'speaking' ? (engine === 'local' ? 'Talk or tap HUTTIE to interrupt' : 'Tap HUTTIE to interrupt') : state === 'paused' ? 'Tap the microphone to keep talking' : state === 'listening' ? 'Ask about water notices, schedules, trucks or your reports' : ''
-  const caption = state === 'listening' ? (interim ? `“${interim}”` : hint)
+  // Words appear only once something was said: no "…" placeholder, and the hint never floats over the cards.
+  const heard = interim && interim !== '…' ? interim : ''
+  const spoken = state === 'listening' ? (heard ? `“${heard}”` : '') : state === 'thinking' ? (question ? `“${question}”` : '') : state === 'speaking' ? (reading || answer || '') : ''
+  const caption = state === 'listening' ? (heard ? `“${heard}”` : hint)
     : state === 'thinking' ? (question ? `“${question}”` : '')
-    : state === 'speaking' ? (answer ?? '')
+    : state === 'speaking' ? (reading || answer || '')
     : hint
   return createPortal(
     <div className={`vmode${stack.length ? ' vmode--draft' : ''}`} data-state={state} data-engine={engine} style={{ ['--lvl' as string]: level.toFixed(2) }} role="dialog" aria-modal="true" aria-label="Voice conversation with HUTTIE">
@@ -125,7 +130,7 @@ export function VoiceMode({ state, interim, question, answer, error, lang, speec
 
       {stack.length > 0 && (
         <div className="vstack" style={{ ['--n' as string]: stack.length }} role="group" aria-label="Open cards">
-          {blocked && caption && !error && <p className="vmode__sub" aria-hidden="true"><span>{caption}</span></p>}
+          {blocked && spoken && !error && <p className="vmode__sub" aria-hidden="true"><span>{spoken}</span></p>}
           {stack.map((id, i) => {
             const depth = stack.length - 1 - i // 0 = in front
             const isDraft = id === 'draft'

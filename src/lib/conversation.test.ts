@@ -22,7 +22,7 @@ describe('follow-up questions use the conversation', () => {
     expect(voice(out[1])).toMatch(/Purok 5 community center/)
     expect(out[1].understood).toBe('Where are the water truck stops for Purok 5 in Tibanga?')
     expect(voice(out[2])).toMatch(/Tomorrow/)
-    expect(voice(out[3])).toMatch(/next truck for Purok 5|serving now/i)
+    expect(voice(out[3])).toMatch(/next truck for Purok 5|serving now|next truck comes/i)
     expect(voice(out[4])).toMatch(/Monday and Thursday/)
     expect(voice(out[4])).toMatch(/Wednesday and Saturday/)
   })

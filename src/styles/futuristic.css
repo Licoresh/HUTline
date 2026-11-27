@@ -890,3 +890,7 @@ button.fstep__btn:hover .fstep__l { color: var(--c-teal-700); text-decoration: u
 /* the subtitle on the cards follows the theme, so it stays readable in light and dark */
 .vmode__sub { background: color-mix(in srgb, var(--c-surface) 86%, transparent); border: 1px solid var(--c-line); color: var(--c-text); opacity: 0.88; backdrop-filter: blur(6px); }
 :root[data-theme='light'] .vmode__sub { background: color-mix(in srgb, #ffffff 90%, transparent); color: #0b1c2e; opacity: 0.92; box-shadow: 0 2px 10px rgb(11 28 46 / 0.12); }
+
+/* live subtitle: the sentence being read, from its first words */
+.vmode__sub { align-items: center; }
+.vmode__sub > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }

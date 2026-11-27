@@ -32,8 +32,8 @@ export interface Playback { stop(): void; /** Turns the voice down to a whisper 
  * ready while the next one is prepared. onStart fires when sound begins, onEnd when it all finishes (or stops part-way);
  * onError fires only if nothing could be played, so the caller can fall back to another voice.
  */
-export function playVoice(text: string, lang: Lang, o: { onStart: () => void; onEnd: () => void; onError?: () => void; onLevel?: (level: number) => void }): Playback {
-  const parts = text.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean)
+export function playVoice(sentences: { say: string; show: string }[], lang: Lang, o: { onStart: () => void; onEnd: () => void; onError?: () => void; onLevel?: (level: number) => void; /** The sentence being spoken right now, as written on screen ('' when it ends). */ onSentence?: (show: string) => void }): Playback {
+  const parts = sentences.map((s) => s.say)
   let stopped = false
   let started = false
   let current: HTMLAudioElement | undefined
@@ -54,7 +54,7 @@ export function playVoice(text: string, lang: Lang, o: { onStart: () => void; on
         a.volume = ducked ? 0.08 : 1
         stopMeter?.(); stopMeter = o.onLevel ? meter(a, o.onLevel) : undefined
         await new Promise<void>((resolve, reject) => {
-          a.onplay = () => { if (!started) { started = true; o.onStart() } }
+          a.onplay = () => { if (!started) { started = true; o.onStart() } o.onSentence?.(sentences[k].show) }
           a.onended = () => resolve()
           a.onerror = () => reject(new Error('audio'))
           a.play().catch(reject)
@@ -62,9 +62,11 @@ export function playVoice(text: string, lang: Lang, o: { onStart: () => void; on
         if (stopped) return
       }
       stopMeter?.()
+      o.onSentence?.('')
       if (!stopped) { stopped = true; o.onEnd() }
     } catch {
       stopMeter?.()
+      o.onSentence?.('')
       if (stopped) return
       stopped = true
       if (!started && o.onError) o.onError(); else o.onEnd()
