@@ -3,16 +3,16 @@ import { ANNOUNCEMENTS, BARANGAYS, SAMPLE_NOTE, annById, brgyName, catLabel, has
 import { fmtTime, relDayTime, relDayTimeMid } from './time'
 import { detectLang, fuzzyBarangay, lingo, norm } from './lingo'
 import { GREETING, SMALL, VOICE, detectKind, periodOf, pick, type Kind, type Voice } from './chitchat'
-import { dupAnswer, dupVoice, noticesVoice, rationAnswer, reportVoice, scripts, statusVoice, supplyAnswer, type Memory } from './script'
+import { draftVoice, dupAnswer, dupVoice, noticesVoice, rationAnswer, reportVoice, scripts, statusVoice, supplyAnswer, type Memory } from './script'
 import { isElliptical, parseSlots, type Slots } from './understand'
 import { COMMUNITY_REPORTS } from '../data/sample'
 import { areaDuplicate } from './dedupe'
 import { chipsFor, faqAnswer, lastQuestionVoice, noticeQA, rationQA, recapVoice, reportQA, statusQA, supplyQA, type QA } from './qa'
 
 export type Topic = 'howto' | 'report' | 'status' | 'schedule' | 'ration' | 'notices'
-export interface ChatCtx { lang: Lang; areaPsgc?: string; signedIn: boolean; reports: Report[]; now: number; lastTopic?: Topic; lastPsgc?: string; memory?: Memory; draftActive?: boolean }
+export interface ChatCtx { draft?: ReportDraft; panel?: 'draft' | 'show'; lang: Lang; areaPsgc?: string; signedIn: boolean; reports: Report[]; now: number; lastTopic?: Topic; lastPsgc?: string; memory?: Memory; draftActive?: boolean }
 /** `voice` is the full script read aloud (the cards show the same details on screen). `command` is something the app should do. */
-export interface ChatReply { draftPatch?: Partial<ReportDraft>; followUps?: string[]; understood?: string; lang?: Lang; place?: string; topic?: Topic; text: string; voice?: string; command?: 'use-location' | 'record-video' | 'stop' | 'open-map'; silent?: boolean; memory?: Memory; cards?: ChatCard[]; actions?: ChatAction[]; sources?: string[]; draft?: Partial<ReportDraft> }
+export interface ChatReply { draftPatch?: Partial<ReportDraft>; followUps?: string[]; understood?: string; lang?: Lang; place?: string; topic?: Topic; text: string; voice?: string; command?: 'use-location' | 'record-video' | 'stop' | 'open-map' | 'show-draft' | 'close-panel'; silent?: boolean; memory?: Memory; cards?: ChatCard[]; actions?: ChatAction[]; sources?: string[]; draft?: Partial<ReportDraft> }
 
 export { norm }
 
@@ -34,6 +34,10 @@ const RX = {
   track: /\b(track|nareport ko na|nareport na|na report ko|gi ?report nako|gireport na|nakareport|my reports?|status of my|status ng report|report ko|ako(ng)? report|akong report|giunsa na ang report|asa na (ang )?(akong )?report|kumusta ang report|unsa na (ang )?(akong )?report|nasaan na ang report)\b/,
   leak: /\b(leak\w*|tagas|tulo|nagtulo|tumutulo|tinulo|burst|sabog|basag|pumutok|nabuak|buak|nag ?buak|butas|nadaot nga tubo|nag ?agas|agas|lagas|bumubuhos|nag ?bukal|bukal|pumapatak)\b/,
   detail: /\b(details?|detalye|detalyes)\b/,
+  panelWord: /\b(draft|overlay|panel|pop ?up|on screen|on the screen|screen)\b/,
+  panelShow: /\b(show|open|bring up|display|pull up|ablihi|ipakita|ipakit-a|buksan)\b/,
+  panelClose: /\b(close|hide|dismiss|remove|isara|sirado|ipiyong|itago)\b/,
+  panelRead: /\b(read|what'?s|what is|what does|what do|tell me|check|basaha|basahin|unsa|ano ang|what'?s missing|what is missing|what else|kulang)\b/,
   pin: /\b(pin ?point|pin|i-?pin|locate|ilagay|ibutang|ibutang ang pin|mark)\b/,
   dup: /\b(duplicate|duplicated|doble|already (?:reported|there|made)|someone (?:reported|already)|anyone (?:reported|else)|has anyone|did anyone|any report|same report|nag ?report na|naay nag ?report|may nag ?report|nareport na|gi ?report na|naa na bay report|may report na ba)\b/,
   report: /\b(report|ireport|i report|complain\w*|reklamo|ireklamo|ipasabot|isumbong|sumbong|ipaalam|ipahibalo|pahibalo sa problema|mag ?report)\b/,
@@ -291,17 +295,39 @@ function core(input: string, ctx: ChatCtx): ChatReply {
     return { text: tr.video, actions: [{ id: 'record-video', label: tr.a.record }], sources: ['HUTline evidence guidance'] }
   }
 
+  // 1b1. The open draft and the panel over the call: read it, show it again, close it
+  if (RX.panelWord.test(t) && !RX.leak.test(t) && !RX.nowater.test(t) && !RX.pressure.test(t)) {
+    const isDraft = /\b(draft|report)\b/.test(t) || ctx.panel === 'draft'
+    if (RX.panelClose.test(t) && (ctx.panel || /\b(overlay|panel|pop ?up|draft)\b/.test(t))) {
+      const m = ctx.lang === 'en' ? 'Closed. Your draft is kept; say “show my draft” to open it again.' : ctx.lang === 'fil' ? 'Isinara ko. Nakatago pa rin ang draft mo; sabihin ang “ipakita ang draft ko” para buksan ulit.' : 'Gisirado nako. Naa gihapon ang imong draft; isulti ang “ipakita ang draft nako” aron ablihan balik.'
+      return { text: m, voice: m, command: 'close-panel' }
+    }
+    if (RX.panelShow.test(t) && isDraft) {
+      const v = draftVoice(ctx.lang, ctx.draft)
+      return { topic: 'report', text: v, voice: v, command: ctx.draft && ctx.draftActive ? 'show-draft' : undefined, cards: ctx.draftActive ? [{ type: 'draft' }] : undefined, sources: ['Your draft (not submitted)'] }
+    }
+    if (RX.panelRead.test(t) && isDraft) {
+      const v = draftVoice(ctx.lang, ctx.draft)
+      return { topic: 'report', text: v, voice: v, command: ctx.draftActive ? 'show-draft' : undefined, sources: ['Your draft (not submitted)'] }
+    }
+  }
+
   // 1b2. Working on a draft that is already open: "the detail is …", "pin it in Suarez"
   if (ctx.draftActive && !RX.leak.test(t) && !RX.nowater.test(t) && !RX.pressure.test(t)) {
-    const detail = RX.detail.test(t) ? detailText(input) : ''
-    const wantsPin = RX.pin.test(t) && /\b(location|lokasyon|map|mapa|barangay|pin)\b/.test(t)
-    if (detail || wantsPin) {
+    const asksDetail = RX.detail.test(t)
+    const wantsPin = RX.pin.test(t) && /\b(location|lokasyon|map|mapa|barangay|purok|pin)\b/.test(t)
+    const purok = t.match(/\bpurok\s*(\d{1,2})\b/)?.[1]
+    if (asksDetail || wantsPin) {
       const where = mentioned ? brgyName(mentioned) : ''
+      const pk = purok ? `Purok ${purok}` : ''
+      const L = ctx.lang
       const say = [
-        detail ? (ctx.lang === 'en' ? `I put “${detail}” in the details.` : ctx.lang === 'fil' ? `Inilagay ko ang “${detail}” sa mga detalye.` : `Gibutang nako ang “${detail}” sa mga detalye.`) : '',
-        wantsPin ? (ctx.lang === 'en' ? `${where ? `I’ll open the map at ${where}` : 'I’ll open the map'}. Move the pin onto the exact spot and confirm it.` : ctx.lang === 'fil' ? `${where ? `Bubuksan ko ang mapa sa ${where}` : 'Bubuksan ko ang mapa'}. Ilagay ang pin sa eksaktong lugar at kumpirmahin.` : `${where ? `Ablihan nako ang mapa sa ${where}` : 'Ablihan nako ang mapa'}. Ibutang ang pin sa eksaktong lugar ug kumpirmaha.`) : '',
+        // HUTTIE never writes the details: they are the person's own words, typed in the box
+        asksDetail ? (L === 'en' ? 'Please type the details yourself in the Details box on the draft.' : L === 'fil' ? 'Pakilagay mo mismo ang mga detalye sa kahon ng Mga detalye sa draft.' : 'Palihug isulat nimo ang mga detalye sa Details nga kahon sa draft.') : '',
+        pk ? (L === 'en' ? `I set the purok to ${pk}.` : L === 'fil' ? `Itinakda ko ang purok sa ${pk}.` : `Gibutang nako ang purok sa ${pk}.`) : '',
+        wantsPin ? (L === 'en' ? `${where ? `I’ll open the map at ${where}` : 'I’ll open the map'}. Move the pin onto the exact spot and confirm it.` : L === 'fil' ? `${where ? `Bubuksan ko ang mapa sa ${where}` : 'Bubuksan ko ang mapa'}. Ilagay ang pin sa eksaktong lugar at kumpirmahin.` : `${where ? `Ablihan nako ang mapa sa ${where}` : 'Ablihan nako ang mapa'}. Ibutang ang pin sa eksaktong lugar ug kumpirmaha.`) : '',
       ].filter(Boolean).join(' ')
-      return { topic: 'report', text: say, voice: say, place: mentioned, command: wantsPin ? 'open-map' : undefined, draftPatch: { ...(detail ? { description: detail.slice(0, 280) } : {}), ...(mentioned ? { suggestedBarangay: mentioned } : {}) }, sources: ['Your message (draft only, nothing submitted)'] }
+      return { topic: 'report', text: say, voice: say, place: mentioned, command: wantsPin ? 'open-map' : undefined, draftPatch: { ...(pk ? { sitio: pk } : {}), ...(mentioned ? { suggestedBarangay: mentioned } : {}) }, sources: ['Your message (draft only, nothing submitted)'] }
     }
   }
 
@@ -325,7 +351,7 @@ function core(input: string, ctx: ChatCtx): ChatReply {
       const msg = dupVoice(ctx.lang, early, brgyName(dupArea!))
       return { topic: 'report', text: msg, voice: msg, place: dupArea, cards: early.kind === 'notice' ? [{ type: 'notice', id: early.notice.id }] : undefined, sources: ['Active notices and open reports'] }
     }
-    const draft: Partial<ReportDraft> = { category, description: detailText(input).slice(0, 280), suggestedBarangay: mentioned, from: 'chat' } // the details are only what the person dictates after "detail is…"
+    const draft: Partial<ReportDraft> = { category, description: '', suggestedBarangay: mentioned, from: 'chat' } // HUTTIE never writes the details; the person types them
     return {
       topic: 'report',
       voice: category ? sc.draftSaid(catLabel(category), mentioned ? brgyName(mentioned) : '') : tr.draftNoCat,
@@ -430,6 +456,8 @@ export function respond(input: string, ctxIn: ChatCtx): ChatReply {
   /** The frame is only alive for a few turns after the topic was last mentioned (like a Dialogflow context lifespan). */
   const live = !!ctx.lastTopic && (mem.age ?? 0) <= 5
   const done = (r: ChatReply): ChatReply => ({ ...r, ...(place ? { place } : {}), lang: ctx.lang })
+  // working on the open draft (pin the map at a barangay or purok, ask for the details box) goes straight to the draft handler
+  if (ctx.draftActive && !RX.leak.test(t) && !RX.nowater.test(t) && !RX.pressure.test(t) && (RX.detail.test(t) || (RX.pin.test(t) && /\b(location|lokasyon|map|mapa|barangay|purok|pin)\b/.test(t)))) return done(core(input, ctx))
   // "repeat that" says the last answer again
   if (RX.repeat.test(t) && mem.voice && words <= 7) return done({ text: scripts(L).again, voice: mem.voice, memory: mem })
   // "what did I just ask?" / "recap"

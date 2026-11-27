@@ -139,19 +139,43 @@ describe('details are never the request', () => {
 })
 
 describe('details and pinning on a draft', () => {
-  it('uses only what follows "detail is"', async () => {
+  it('detailText (kept for reference) uses only what follows "detail is"', async () => {
     const { detailText } = await import('./chat')
     expect(detailText('from here put a detail about water interruption and the problem is water interruption')).toBe('Water interruption')
     expect(detailText('the detail is the pipe is cracked near the chapel')).toBe('The pipe is cracked near the chapel')
     expect(detailText('for the details: no water since morning')).toBe('No water since morning')
     expect(detailText('create me a report about a leak')).toBe('')
   })
-  it('puts the detail on the open draft and opens the map at the named barangay', () => {
-    const { out } = talk(['pinpoint it in barangay Suarez for the location'], { draftActive: true })
+  it('opens the map at the named barangay and sets the purok, but never writes the details', () => {
+    const { out } = talk(['pinpoint it in barangay Suarez purok 3 for the location'], { draftActive: true })
     expect(out[0].command).toBe('open-map')
     expect(out[0].draftPatch?.suggestedBarangay).toBeTruthy()
+    expect(out[0].draftPatch?.sitio).toBe('Purok 3')
+    expect(out[0].draftPatch?.description).toBeUndefined()
     const d = talk(['the detail is the pipe is cracked'], { draftActive: true }).out[0]
-    expect(d.draftPatch?.description).toBe('The pipe is cracked')
-    expect(d.command).toBeUndefined()
+    expect(d.draftPatch?.description).toBeUndefined()
+    expect(d.text).toMatch(/type the details yourself/)
+  })
+})
+
+describe('HUTTIE knows the open draft', () => {
+  const draft = { description: 'Pipe is cracked', street: '', sitio: '', landmark: '', category: 'leak' as const, from: 'chat' as const }
+  const env = { draftActive: true, draft, panel: 'draft' as const }
+  it('reads the draft and what is missing', () => {
+    const r = talk(['read my draft'], env).out[0]
+    expect(voice(r)).toMatch(/not submitted/)
+    expect(voice(r)).toMatch(/leak/i)
+    expect(voice(r)).toMatch(/Pipe is cracked/)
+    expect(voice(r)).toMatch(/Still to do: confirm the location, add a video/)
+  })
+  it('reads the overlay and shows it again on request', () => {
+    expect(voice(talk(['what is in the overlay'], env).out[0])).toMatch(/Here is your draft/)
+    expect(talk(['show my draft'], env).out[0].command).toBe('show-draft')
+  })
+  it('closes the panel but keeps the draft', () => {
+    expect(talk(['close the overlay'], env).out[0].command).toBe('close-panel')
+  })
+  it('says so when there is no draft', () => {
+    expect(voice(talk(['read my draft'], { draftActive: false, draft: undefined }).out[0])).toMatch(/no draft yet/)
   })
 })
