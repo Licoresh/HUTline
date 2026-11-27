@@ -369,7 +369,7 @@ function core(input: string, ctx: ChatCtx): ChatReply {
     return {
       text: tr.quality,
       actions: [{ id: 'review-report', label: tr.a.review }],
-      draft: { category: 'quality', description: input.trim().slice(0, 280), suggestedBarangay: mentioned, from: 'chat' },
+      draft: { category: 'quality', description: '', suggestedBarangay: mentioned, from: 'chat' },
       sources: ['No approved water-quality guidance is published'],
     }
   }
@@ -380,7 +380,7 @@ function core(input: string, ctx: ChatCtx): ChatReply {
     const s = serviceFor(psgc, ctx.now)
     const cards: ChatCard[] = [{ type: 'status', psgc }]
     const actions: ChatAction[] = [{ id: 'confirm-location', label: tr.a.confirm }, { id: 'record-video', label: tr.a.record }]
-    const draft: Partial<ReportDraft> = { category: RX.pressure.test(t) && !RX.nowater.test(t) ? 'low-pressure' : 'no-water', description: input.trim().slice(0, 280), suggestedBarangay: psgc, from: 'chat' }
+    const draft: Partial<ReportDraft> = { category: RX.pressure.test(t) && !RX.nowater.test(t) ? 'low-pressure' : 'no-water', description: '', suggestedBarangay: psgc, from: 'chat' }
     if (s.notice) {
       const restore = s.notice.restoreBy ? tr.restoreBy(relDayTimeMid(s.notice.restoreBy, ctx.now)) : tr.restoreNone
       cards.push({ type: 'notice', id: s.notice.id })
