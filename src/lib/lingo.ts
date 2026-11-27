@@ -94,9 +94,20 @@ function repair(token: string): string {
   return best && !tie ? best.w : token
 }
 
+/**
+ * Number words after "purok", as speech recognisers write them: "purok for" is Purok 4, "purok to" is Purok 2, "purok ate" is 8, and
+ * the Filipino and Bisaya numbers (apat, upat, tatlo, tulo, ...).
+ */
+const PUROK_NUM: Record<string, number> = {
+  one: 1, won: 1, uno: 1, isa: 1, usa: 1, two: 2, to: 2, too: 2, dos: 2, dalawa: 2, duha: 2, three: 3, tree: 3, tres: 3, tatlo: 3, tulo: 3,
+  four: 4, for: 4, fore: 4, kwatro: 4, cuatro: 4, apat: 4, upat: 4, five: 5, fife: 5, singko: 5, cinco: 5, lima: 5, six: 6, sics: 6, sais: 6, anim: 6, unom: 6,
+  seven: 7, siete: 7, pito: 7, eight: 8, ate: 8, walo: 8, nine: 9, siyam: 9, ten: 10, sampu: 10, napulo: 10,
+}
+const purokNumbers = (s: string) => s.replace(/\b(puroks?)\s+([a-z]+)\b/g, (m, p, w) => (PUROK_NUM[w] ? `${p} ${PUROK_NUM[w]}` : m))
+
 /** Everything the intent matcher sees: lower-case, shortcuts expanded, letters stretched back, typos repaired. */
 export function lingo(input: string): string {
-  let s = norm(input).replace(/(.)\1{2,}/g, '$1$1') // "tubiiig" -> "tubiig"
+  let s = purokNumbers(norm(input).replace(/(.)\1{2,}/g, '$1$1')) // "tubiiig" -> "tubiig"; "purok for" -> "purok 4"
   for (const [rx, to] of PHRASES) s = s.replace(rx, to)
   return s
     .split(' ')

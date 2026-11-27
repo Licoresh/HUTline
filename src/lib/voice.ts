@@ -32,6 +32,17 @@ export function wakeCommand(transcript: string): { woke: boolean; command: strin
   return { woke: true, command: transcript.slice(m.index + m[0].length).trim() }
 }
 
+/**
+ * How the voice should say names it would otherwise get wrong ("Purok 4" came out as "Piroc IV", "Pala-o" as "Palo"). These are
+ * respellings checked by listening to the result, applied to the English voice only.
+ */
+const SAY: [RegExp, string][] = [
+  [/\bPuroks\b/g, 'Poo rocks'], [/\bPurok\b/g, 'Poo rock'], [/\bpuroks\b/g, 'poo rocks'], [/\bpurok\b/g, 'poo rock'],
+  [/\bPala-o\b/g, 'Pah lah oh'], [/\bSuarez\b/g, 'Swah rez'], [/\bMahayahay\b/g, 'Mah-hah-yah-hay'],
+  [/\bbarangays\b/gi, 'bah-rahn-guys'], [/\bbarangay\b/gi, 'bah-rahn-guy'],
+]
+const pronounce = (s: string) => SAY.reduce((t, [rx, to]) => t.replace(rx, to), s)
+
 /** "3:00 PM" -> "3 in the afternoon", "6:30 AM" -> "6 30 in the morning": voices read bare clock digits as "3, 0 0" and often mix up AM and PM. */
 function clockEn(h: string, m: string, ap: string): string {
   const hh = +h, mm = +m, pm = ap.toUpperCase() === 'PM'
@@ -43,7 +54,7 @@ function clockEn(h: string, m: string, ap: string): string {
 
 /** Plain text that sounds right when read aloud. */
 export function speakable(text: string): string {
-  return text
+  return pronounce(text
     .replace(/https?:\/\/\S+/g, '')
     .replace(/[“”"]/g, '')
     .replace(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*[–-]\s*(\d{1,2}):(\d{2})\s*(AM|PM)/gi, (_m, h1, m1, a1, h2, m2, a2) => `from ${clockEn(h1, m1, a1)} to ${clockEn(h2, m2, a2)}`)
@@ -55,7 +66,7 @@ export function speakable(text: string): string {
     .replace(/[·•]/g, ',')
     .replace(/\s*\n+\s*/g, '. ')
     .replace(/\s{2,}/g, ' ')
-    .trim()
+    .trim())
 }
 
 /** Best installed voice for a language; undefined when the device has none (the browser then uses its default). */
