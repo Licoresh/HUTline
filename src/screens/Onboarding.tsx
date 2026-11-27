@@ -71,8 +71,8 @@ export function AreaPicker({ first }: { first?: boolean }) {
   const [q, setQ] = useState('')
   const list = useMemo(() => {
     const n = norm(q)
-    return BARANGAYS.filter((b) => !n || norm(b.name).includes(n) || b.aliases.some((a) => norm(a).includes(n))).sort((a, b) => a.name.localeCompare(b.name))
-  }, [q])
+    return BARANGAYS.filter((b) => !n || norm(b.name).includes(n) || b.aliases.some((a) => norm(a).includes(n))).sort((a, b) => Number(b.psgc === s.areaPsgc) - Number(a.psgc === s.areaPsgc) || a.name.localeCompare(b.name)) // your barangay first
+  }, [q, s.areaPsgc])
   const choose = (psgc: string) => {
     patch({ areaPsgc: psgc, onboarded: true })
     if (first) goHome()
