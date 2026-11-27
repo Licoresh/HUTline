@@ -51,3 +51,30 @@ describe('purok said by speech recognisers', () => {
     expect(speakable('Purok 4 and Puroks 5–6')).toBe('Poo rock 4 and Poo rocks 5 to 6')
   })
 })
+
+describe('speech repairs for purok and numbers', () => {
+  it('fixes what recognisers hear for "purok six" and other numbers', async () => {
+    const { fixSpeech } = await import('./lingo')
+    expect(fixSpeech('for puroksis')).toBe('for purok 6')
+    expect(fixSpeech('for proxies')).toBe('for purok 6')
+    expect(fixSpeech('When does the truck come to puroxix?')).toBe('When does the truck come to purok 6?')
+    expect(fixSpeech('poo rock seven and purook eight')).toBe('purok 7 and purok 8')
+    expect(fixSpeech('at six in the morning')).toBe('at 6 in the morning')
+  })
+  it('answers a mangled "purok six" as Purok 6', async () => {
+    const { respond } = await import('./chat')
+    const { NOW } = await import('../data/sample')
+    const c = { lang: 'en' as const, areaPsgc: '1030900037', signedIn: true, reports: [], now: NOW }
+    expect(respond('when does the truck come to puroxix', c).text).toMatch(/Purok 6/)
+    expect(respond('for proxies', { ...c, lastTopic: 'ration' }).text).toMatch(/Purok 6/)
+  })
+})
+
+describe('place names by consonants', () => {
+  it('recovers names whose vowels were misheard', async () => {
+    const { repairPlaces } = await import('./voice')
+    expect(repairPlaces('Report a leak in Siraz Purok 2')).toBe('Report a leak in Suarez Purok 2')
+    expect(repairPlaces('Is there water in Tubanga today?')).toBe('Is there water in Tibanga today?')
+    expect(repairPlaces('what time is the next truck')).toBe('what time is the next truck')
+  })
+})

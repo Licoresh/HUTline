@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ChatAction, ChatMessageData, Lang } from '../types'
+import type { ChatAction, ChatCard, ChatMessageData, Lang } from '../types'
 import { EMPTY_CONV, respond, step, type ConvState } from '../lib/chat'
 import { dupVoice, scripts } from '../lib/script'
 import { useDuplicateCheck } from './useDuplicate'
@@ -35,7 +35,20 @@ export function Huttie() {
   const draftActive = !!(s.draft.category || s.draft.description || s.draft.from === 'chat')
   // Cards shown over the call, back to front: 'draft' and the ids of replies with notices or schedules. The last one is in front.
   const [stack, setStack] = useState<string[]>([])
-  const openPanel = (id: string) => setStack((p) => [...p.filter((x) => x !== id), id].slice(-4))
+  /** Opens a card, or brings an open one to the front. An open card is only moved forward when the person asked for it. */
+  const openPanel = (id: string, called = true) => setStack((p) => (p.includes(id) ? (called ? [...p.filter((x) => x !== id), id] : p) : [...p, id].slice(-4)))
+  const kindOf = (cards?: ChatCard[]) => cards?.find((x) => x.type !== 'draft')?.type
+  /** A new answer with the same kind of card as one already open refreshes that card where it is instead of opening a second one. */
+  const showReply = (replyId: string, cards: ChatCard[] | undefined, called: boolean) => {
+    const kind = kindOf(cards)
+    if (!kind) return
+    setStack((p) => {
+      const same = p.find((x) => x !== 'draft' && kindOf(s.chat.find((m) => m.id === x)?.cards) === kind)
+      if (!same) return [...p, replyId].slice(-4)
+      const swapped = p.map((x) => (x === same ? replyId : x))
+      return called ? [...swapped.filter((x) => x !== replyId), replyId] : swapped
+    })
+  }
   const closePanel = (id: string) => setStack((p) => p.filter((x) => x !== id))
   const draftOpen = stack.includes('draft')
   const showcaseId = stack.filter((x) => x !== 'draft').pop()
@@ -75,7 +88,7 @@ export function Huttie() {
     },
   })
   voiceRef.current = voice
-  const openVoice = () => { setVoiceOpen(true); if (draftActive) openPanel('draft'); void voice.startLive() } // a saved draft shows over the call straight away
+  const openVoice = () => { setVoiceOpen(true); if (draftActive) openPanel('draft', false); void voice.startLive() } // a saved draft shows over the call straight away
   const closeVoice = () => { voice.endLive(); setVoiceOpen(false); setStack([]) }
   const panelTitle = (m: ChatMessageData) => { const c = m.cards?.find((x) => x.type !== 'draft')?.type; return c === 'notice' ? 'Notices' : c === 'ration' ? 'Water trucks' : c === 'supply' ? 'Supply schedule' : c === 'status' ? 'Water status' : c === 'report' ? 'Report' : 'On screen' }
   const showcases = Object.fromEntries(stack.filter((id) => id !== 'draft').flatMap((id) => { const m = s.chat.find((x) => x.id === id); return m ? [[id, { title: panelTitle(m), node: <ContextualChatResponse m={m} onAction={(a) => { if (a.id.startsWith('open-')) closeVoice(); act(a) }} /> }]] : [] }))
@@ -130,8 +143,8 @@ export function Huttie() {
       // a new "report this" request starts a fresh draft, unless it continues the same problem the person was already filling in
       const continuing = !!(d.location || d.evidence) && !!d.category && d.category === r.draft?.category
       if (r.draft && !continuing) { setDraft(null); setDraft(r.draft) }
-      if (r.draft) openPanel('draft')
-      if (r.draftPatch) { setDraft(r.draftPatch); openPanel('draft') }
+      if (r.draft) openPanel('draft', false)
+      if (r.draftPatch) { setDraft(r.draftPatch); openPanel('draft', false) }
       setBusy(false)
       sleepTimer.current = window.setTimeout(() => setAwake(false), 9000)
 
@@ -154,7 +167,7 @@ export function Huttie() {
       const full = r.voice ?? r.text
       const replyId = uid()
       addChat([{ id: replyId, role: 'hut', text: r.text, cards: r.cards, actions: r.actions, sources: r.sources, followUps: r.followUps, understood: r.understood, at: new Date().toISOString() }])
-      if (r.cards?.some((c) => c.type !== 'draft') && !r.draft) openPanel(replyId)
+      if (r.cards?.some((c) => c.type !== 'draft') && !r.draft) showReply(replyId, r.cards, /\b(show|open|bring up|display|pull up|ipakita|ablihi|buksan|overlay|panel|card)\b/i.test(text))
       remember(full)
       if (spoken) voice.speak(full, lang)
     }, 550)

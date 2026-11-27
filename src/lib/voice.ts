@@ -124,6 +124,8 @@ export function speakableLocal(text: string, lang: Lang): string {
 /** "stop", "wait", "hunong"… said on its own while HUTTIE talks: it only stops speaking, it is not a question. */
 export const isStopWord = (text: string) => /^(stop|stop it|wait|hold on|enough|ok stop|okay stop|hunong|hunong na|undang|undang na|tama na|sandali|sandali lang|teka|teka lang|hinto|huwag na|ayaw na)[.!? ]*$/i.test(text.trim())
 
+/** The consonants of a word: recognisers keep these and change the vowels ("Siraz" for Suarez, "Tubanga" for Tibanga). */
+const skeleton = (w: string) => w.replace(/[aeiouy]/g, '').replace(/(.)+/g, '$1')
 const ONE_WORD = BARANGAYS.map((b) => ({ name: b.name, key: b.name.toLowerCase().replace(/[^a-z]/g, '') })).filter((b) => !/\s/.test(b.name))
 /**
  * Speech recognisers spell Iligan place names by sound ("Tubanga", "Palo"). Words that are one or two letters away from a
@@ -135,6 +137,7 @@ export function repairPlaces(text: string): string {
     let best: { name: string; d: number } | undefined
     for (const b of ONE_WORD) {
       if (k === b.key) return b.name
+      if (k[0] === b.key[0] && skeleton(k).length >= 3 && skeleton(k) === skeleton(b.key) && Math.abs(k.length - b.key.length) <= 2 && !/^(?:dialog|trust|trick)$/.test(k)) return b.name
       if (k[0] !== b.key[0] || Math.abs(k.length - b.key.length) > 1) continue
       const max = b.key.length >= 8 ? 2 : 1
       const d = distance(k, b.key, max)
