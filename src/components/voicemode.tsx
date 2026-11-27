@@ -96,7 +96,7 @@ export function VoiceMode({ state, interim, question, answer, reading, error, la
     : state === 'speaking' ? 'HUTTIE is speaking'
     : state === 'paused' ? 'Microphone is off'
     : 'Getting ready…'
-  const hint = state === 'speaking' ? (engine === 'local' ? 'Talk or tap HUTTIE to interrupt' : 'Say a clear phrase or tap HUTTIE to interrupt') : state === 'paused' ? 'Tap the microphone to keep talking' : state === 'listening' ? 'Ask about water notices, schedules, trucks or your reports' : ''
+  const hint = state === 'speaking' ? 'Tap Interrupt to ask another question' : state === 'paused' ? 'Tap the microphone to keep talking' : state === 'listening' ? 'Ask about water notices, schedules, trucks or your reports' : ''
   // Words appear only once something was said: no "…" placeholder, and the hint never floats over the cards.
   const heard = interim && interim !== '…' ? interim : ''
   const spoken = state === 'listening' ? (heard ? `“${heard}”` : '') : state === 'thinking' ? (question ? `“${question}”` : '') : state === 'speaking' ? (reading || answer || '') : ''
@@ -111,12 +111,12 @@ export function VoiceMode({ state, interim, question, answer, reading, error, la
         <button className="vmode__x" onClick={onClose} aria-label="End voice conversation"><Icon name="close" size={22} /></button>
       </header>
 
-      <button className="vmode__stage" onClick={onInterrupt} aria-label={state === 'speaking' ? 'Interrupt HUTTIE' : 'HUTTIE'}>
+      <div className="vmode__stage" role="img" aria-label="HUTTIE">
         <span className="vmode__ring vmode__ring--a" aria-hidden="true" />
         <span className="vmode__ring vmode__ring--b" aria-hidden="true" />
         <span className="vmode__ring vmode__ring--c" aria-hidden="true" />
         <span className="vmode__orb"><HuttieHero agent size="sm" mood="awake" busy={state === 'listening' || state === 'speaking' || state === 'thinking'} talking={state === 'speaking'} mouth={mouth} /></span>
-      </button>
+      </div>
 
       <div className="vmode__body">
         <p className="vmode__agent">HUTTIE · HUTline Service Desk</p>
