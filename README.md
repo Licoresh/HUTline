@@ -5,9 +5,15 @@ Help, Updates & Tracking for water service in Iligan City. Mobile-first PWA-styl
 ```powershell
 npm install
 npm run dev        # http://localhost:5173 (desktop shows a phone/tablet preview frame)
-npm test           # 33 unit tests: geo validation, GPS helpers, HUTTIE grounding, video rules
+npm test           # unit tests for geo validation, GPS helpers, HUTTIE grounding, and video rules
 npm run build
 ```
+
+## Deploy to Netlify
+
+This is a static Vite app. Connect the repository in Netlify; the root `netlify.toml` runs `npm run build` and publishes `dist`. It uses Node 22 and includes a redirect for client-side routes. No backend or environment variables are required for the sample-data prototype.
+
+The optional local speech service in `speech/` is not hosted by this static deployment. HUTTIE falls back to browser speech; server-based transcription and voice output need a separately hosted speech API and corresponding endpoint configuration.
 
 ## Structure
 - `src/styles/tokens.css` – the only place colors, spacing, radii, type, motion, layers are defined.
