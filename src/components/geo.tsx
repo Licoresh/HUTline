@@ -11,12 +11,17 @@ import { Banner, Choice, SecondaryButton, TextField } from './ui'
 import { useApp } from '../state/store'
 /** MapLibre opens the credits expanded; keep them behind the (i) button until it is tapped. */
 const collapseCredits = (m: MLMap) => {
-  const hide = () => m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
+  const box = () => m.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib')
+  let tapped = false
+  const hide = () => { const b = box(); if (!tapped && b?.classList.contains('maplibregl-compact-show')) b.classList.remove('maplibregl-compact-show') } // contains() first: remove() rewrites the attribute even when nothing changes, which would re-trigger the observer forever
   hide()
-  m.once('styledata', hide)
-  m.once('sourcedata', hide)
+  // MapLibre re-opens the box whenever the map style or its sources change, so keep closing it until the person taps (i).
+  const el = box()
+  if (el) {
+    el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('.maplibregl-ctrl-attrib-button')) tapped = true })
+    new MutationObserver(hide).observe(el, { attributes: true, attributeFilter: ['class'] })
+  }
   m.once('load', hide)
-  m.once('idle', hide)
 }
 
 
