@@ -368,9 +368,9 @@ function NoticeActions({ n, p, onEdit, onEnd, onDelete, labels }: { n: Announcem
   // Icon buttons in the table, labelled buttons on cards, in the same order everywhere: edit, end, delete.
   return (
     <span className="adm-acts">
-      {labels ? <Btn variant="quiet" icon="edit" onClick={onEdit} aria-label={`Edit ${n.title.en}`}>Edit</Btn> : <IconBtn icon="edit" label={`Edit ${n.title.en}`} onClick={onEdit} />}
-      {p !== 'ended' && (labels ? <Btn variant="quiet" icon="clock" onClick={onEnd} aria-label={`End ${n.title.en}`}>End</Btn> : <IconBtn icon="clock" label={`End ${n.title.en}`} onClick={onEnd} />)}
-      {!BUILT_IN_IDS.has(n.id) && (labels ? <Btn variant="quiet" icon="trash" onClick={onDelete} aria-label={`Delete ${n.title.en}`}>Delete</Btn> : <IconBtn danger icon="trash" label={`Delete ${n.title.en}`} onClick={onDelete} />)}
+      {labels ? <Btn variant="secondary" icon="edit" onClick={onEdit} aria-label={`Edit ${n.title.en}`}>Edit</Btn> : <IconBtn icon="edit" label={`Edit ${n.title.en}`} onClick={onEdit} />}
+      {p !== 'ended' && (labels ? <Btn variant="secondary" icon="clock" onClick={onEnd} aria-label={`End ${n.title.en}`}>End</Btn> : <IconBtn icon="clock" label={`End ${n.title.en}`} onClick={onEnd} />)}
+      {!BUILT_IN_IDS.has(n.id) && (labels ? <Btn variant="secondary" icon="trash" onClick={onDelete} aria-label={`Delete ${n.title.en}`}>Delete</Btn> : <IconBtn danger icon="trash" label={`Delete ${n.title.en}`} onClick={onDelete} />)}
     </span>
   )
 }
