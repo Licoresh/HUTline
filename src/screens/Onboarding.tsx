@@ -50,8 +50,10 @@ export function Welcome() {
     <Screen variant="full">
       <div className="welcome">
         <div className="welcome__body">
-          <HutMark size={48} />
-          <p className="eyebrow" style={{ marginTop: 'var(--s-8)' }}>HUTline · Help, Updates &amp; Tracking</p>
+          <div className="welcome__brand">
+            <HutMark size={48} />
+            <div><b>HUTline</b><span>Help, updates &amp; tracking</span></div>
+          </div>
           <h1 className="welcome__title">Water questions, guided to the right next step.</h1>
           <p className="welcome__lead">See water notices and supply schedules for your barangay, ask HUTTIE, and report a problem with a pin on the map and a five-second video.</p>
         </div>

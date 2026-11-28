@@ -103,3 +103,6 @@ a { color: var(--c-teal-700); }
   .screen--tab .dock__item[aria-current='page']::before { top: 20px; left: 0; width: 3px; height: 32px; border-radius: 0 var(--r-s) var(--r-s) 0; }
 }
 :root[data-motion='reduced'] *, :root[data-motion='reduced'] *::before, :root[data-motion='reduced'] *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+
+/* the Open admin link in the preview bar looks like the other buttons there */
+.stage__bar a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }

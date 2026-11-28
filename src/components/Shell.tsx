@@ -124,7 +124,9 @@ function useMedia(q: string) {
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 
 export function DevicePreview({ children }: { children: ReactNode }) {
-  const framed = useMedia('(min-width: 900px) and (pointer: fine)')
+  // The admin site links here with ?view=device so the resident app always opens in its phone and tablet preview, at any window size.
+  const forced = typeof location !== 'undefined' && new URLSearchParams(location.search).get('view') === 'device'
+  const framed = useMedia('(min-width: 900px) and (pointer: fine)') || forced
   const [mode, setMode] = useState<'phone' | 'tablet'>(() => {
     try { return localStorage.getItem('hutline.preview') === 'tablet' ? 'tablet' : 'phone' } catch { return 'phone' }
   })
@@ -172,6 +174,7 @@ export function DevicePreview({ children }: { children: ReactNode }) {
             <button aria-pressed={mode === 'phone'} onClick={() => setMode('phone')}>Phone</button>
             <button aria-pressed={mode === 'tablet'} onClick={() => setMode('tablet')}>Tablet</button>
           </div>
+          <a className="btn btn--secondary btn--sm" href="/admin">Open admin</a>
           <button className="btn btn--tertiary btn--sm" onClick={() => { try { localStorage.clear() } catch { /* ignore */ } location.reload() }}>Reset app data</button>
         </div>
       </div>

@@ -179,3 +179,12 @@ button.srow:hover { background: var(--c-aqua-050); }
 .span-all { grid-column: 1 / -1; }
 .panelcard { padding: var(--s-5); border-radius: var(--r-l); background: var(--glass); border: 1px solid var(--c-line); }
 .cols2 .stack-6 > * + * { margin-top: var(--s-6); }
+
+/* Welcome: the name sits beside the mark, the headline follows, and the buttons clear the home indicator */
+.welcome { gap: var(--s-6); padding-bottom: calc(var(--safe-b) + var(--s-10)); }
+.welcome__brand { display: flex; align-items: center; gap: var(--s-3); }
+.welcome__brand b { display: block; font-family: var(--font-num); font-size: 1.375rem; line-height: 1.1; font-weight: var(--fw-semibold); letter-spacing: -0.01em; }
+.welcome__brand span { display: block; margin-top: 2px; font-size: var(--fs-meta); letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-text-2); }
+.welcome__title { margin-top: var(--s-8); }
+.dscene { min-height: 140px; }
+.welcome__actions .btn--secondary { background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--c-line-strong); }

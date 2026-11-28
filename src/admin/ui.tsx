@@ -1,0 +1,121 @@
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { Icon, type IconName } from '../components/icons'
+
+/* ---- buttons and badges ---- */
+type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'none'
+export function Btn({ variant = 'secondary', icon, busy, children, className = '', ...r }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet' | 'danger'; icon?: IconName; busy?: boolean }) {
+  return (
+    <button {...r} disabled={r.disabled || busy} className={`adm-btn adm-btn--${variant} ${className}`}>
+      {icon && <Icon name={icon} size={18} />}{busy ? 'Working…' : children}
+    </button>
+  )
+}
+export const Badge = ({ tone = 'none', children }: { tone?: Tone; children: ReactNode }) => <span className={`adm-badge adm-badge--${tone}`}>{children}</span>
+
+/* ---- form field ---- */
+export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: (p: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) => ReactNode }) {
+  const id = useId()
+  const d = error || hint ? `${id}-d` : undefined
+  return (
+    <div className="adm-field">
+      <label htmlFor={id}>{label}</label>
+      {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': d })}
+      {(error || hint) && <p id={d} className={error ? 'adm-field__err' : 'adm-field__hint'} role={error ? 'alert' : undefined}>{error ?? hint}</p>}
+    </div>
+  )
+}
+
+/* ---- panel: a side drawer on wide screens, a full-width sheet on phones; dialog = centred modal ---- */
+export function Panel({ title, kind = 'drawer', onClose, children, footer }: { title: string; kind?: 'drawer' | 'dialog'; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null
+    ref.current?.focus()
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+      if (e.key === 'Tab' && ref.current) { // keep focus inside
+        const f = ref.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input,select,textarea,[tabindex]:not([tabindex="-1"])')
+        if (!f.length) return
+        const first = f[0], last = f[f.length - 1]
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      }
+    }
+    document.addEventListener('keydown', key)
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', key); document.body.style.overflow = ''; prev?.focus?.() }
+  }, [onClose])
+  return (
+    <div className="adm-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`adm-panel adm-panel--${kind}`}>
+        <header className="adm-panel__head">
+          <h2 id={titleId}>{title}</h2>
+          <button className="adm-icon" onClick={onClose} aria-label="Close"><Icon name="close" size={20} /></button>
+        </header>
+        <div className="adm-panel__body">{children}</div>
+        {footer && <footer className="adm-panel__foot">{footer}</footer>}
+      </div>
+    </div>
+  )
+}
+
+/** Confirmation before something that cannot be undone. */
+export function Confirm({ title, body, confirm, danger, busy, onConfirm, onClose }: { title: string; body: ReactNode; confirm: string; danger?: boolean; busy?: boolean; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Panel kind="dialog" title={title} onClose={onClose} footer={<><Btn variant="quiet" onClick={onClose}>Cancel</Btn><Btn variant={danger ? 'danger' : 'primary'} busy={busy} onClick={onConfirm}>{confirm}</Btn></>}>
+      <div className="adm-prose">{body}</div>
+    </Panel>
+  )
+}
+
+/* ---- toasts ---- */
+interface Toast { id: number; tone: 'ok' | 'bad'; text: string }
+const ToastCtx = createContext<(tone: Toast['tone'], text: string) => void>(() => undefined)
+export const useToast = () => useContext(ToastCtx)
+export function ToastHost({ children }: { children: ReactNode }) {
+  const [list, setList] = useState<Toast[]>([])
+  const push = useCallback((tone: Toast['tone'], text: string) => {
+    const id = Date.now() + Math.random()
+    setList((l) => [...l, { id, tone, text }])
+    window.setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), 4500)
+  }, [])
+  return (
+    <ToastCtx.Provider value={push}>
+      {children}
+      <div className="adm-toasts" aria-live="polite">
+        {list.map((t) => <div key={t.id} className={`adm-toast adm-toast--${t.tone}`} role={t.tone === 'bad' ? 'alert' : 'status'}><Icon name={t.tone === 'ok' ? 'checkCircle' : 'alert'} size={18} />{t.text}</div>)}
+      </div>
+    </ToastCtx.Provider>
+  )
+}
+
+/* ---- page parts ---- */
+export function PageHead({ title, sub, actions }: { title: string; sub: string; actions?: ReactNode }) {
+  return (
+    <div className="adm-pagehead">
+      <div><h1>{title}</h1><p>{sub}</p></div>
+      {actions && <div className="adm-pagehead__acts">{actions}</div>}
+    </div>
+  )
+}
+export function Empty({ icon, title, body, action }: { icon: IconName; title: string; body: string; action?: ReactNode }) {
+  return <div className="adm-empty"><span><Icon name={icon} size={26} /></span><h3>{title}</h3><p>{body}</p>{action}</div>
+}
+export function ErrorBox({ text, retry }: { text: string; retry?: () => void }) {
+  return <div className="adm-error" role="alert"><Icon name="alert" size={20} /><div><b>Something went wrong.</b><p>{text}</p></div>{retry && <Btn onClick={retry}>Try again</Btn>}</div>
+}
+export function Pager({ page, pages, total, per, onPage }: { page: number; pages: number; total: number; per: number; onPage: (p: number) => void }) {
+  if (total <= per) return <p className="adm-pager__count">{total} {total === 1 ? 'record' : 'records'}</p>
+  const from = (page - 1) * per + 1, to = Math.min(total, page * per)
+  return (
+    <nav className="adm-pager" aria-label="Pagination">
+      <p className="adm-pager__count">{from}–{to} of {total}</p>
+      <div>
+        <Btn variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)} icon="left">Previous</Btn>
+        <span className="adm-pager__at">Page {page} of {pages}</span>
+        <Btn variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next<Icon name="right" size={18} /></Btn>
+      </div>
+    </nav>
+  )
+}
