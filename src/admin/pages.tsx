@@ -8,7 +8,7 @@ import { Badge, Btn, Confirm, Empty, ErrorBox, Field, IconBtn, PageHead, Pager, 
 import type { IconName } from '../components/icons'
 
 export const nav = (to: string) => { history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')) }
-export const Link = ({ to, children, className, ...rest }: { to: string; children: React.ReactNode; className?: string; 'data-s'?: string; 'aria-current'?: 'page' }) => <a href={to} className={className} {...rest} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); nav(to) }}>{children}</a>
+export const Link = ({ to, children, className, onNav, ...rest }: { to: string; children: React.ReactNode; className?: string; onNav?: () => void; 'data-s'?: string; 'aria-current'?: 'page' }) => <a href={to} className={className} {...rest} onClick={(e) => { onNav?.(); if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); nav(to) }}>{children}</a>
 
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { dateStyle: 'medium' })

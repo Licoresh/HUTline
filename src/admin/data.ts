@@ -233,3 +233,12 @@ export function noticesCsv(list: Announcement[]): string {
   for (const n of list) rows.push([n.id, n.kind, n.title.en, n.areas.includes('*') ? 'Whole city' : n.areas.map(brgyName).join('; '), n.startsAt, n.endsAt ?? '', n.restoreBy ?? '', n.publishedAt, n.updatedAt].map((v) => q(String(v))).join(','))
   return rows.join('\n')
 }
+
+/* ---------- notifications: reports still open that this admin has not opened yet ---------- */
+const SEEN_KEY = 'hutline.admin.seen'
+export function seenRefs(): string[] { try { return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]') as string[] } catch { return [] } }
+export function markSeen(refs: string[]) { try { localStorage.setItem(SEEN_KEY, JSON.stringify([...new Set([...seenRefs(), ...refs])])) } catch { /* ignore */ } }
+export function notifications(): { report: AdminReport; unread: boolean }[] {
+  const seen = new Set(seenRefs())
+  return allReports().filter((r) => r.status !== 'resolved').map((report) => ({ report, unread: !seen.has(report.ref) }))
+}

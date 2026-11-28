@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { catLabel, CATEGORIES } from '../data/sample'
 import { Tile } from './ui'
 import { HutMark, Icon, type IconName } from '../components/icons'
 import './admin.css'
-import { currentSession, loadPrefs, savePrefs, signIn, signOut, type Session } from './data'
+import { currentSession, loadPrefs, markSeen, notifications, savePrefs, signIn, signOut, type Session } from './data'
 import { Activity, Dashboard, Link, Notices, Reports, Residents, Settings, nav } from './pages'
 import { Btn, Field, ToastHost } from './ui'
 
@@ -106,6 +107,7 @@ function Shell({ session, onSession, onSignOut }: { session: Session; onSession:
           <span className="adm-top__where">HUTline Admin</span>
           <TopSearch />
           <div className="adm-top__user">
+            <Bell />
             <span className="adm-top__name"><Tile icon="user" size="sm" />{session.name}</span>
             <Btn variant="quiet" icon="logout" onClick={onSignOut}><span className="adm-hide-sm">Sign out</span></Btn>
           </div>
@@ -130,5 +132,48 @@ function TopSearch() {
     <form className="adm-top__search" role="search" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { nav(`/admin/reports?q=${encodeURIComponent(v.trim())}`); setV('') } }}>
       <input type="search" value={v} onChange={(e) => setV(e.target.value)} placeholder="Find a report" aria-label="Find a report" />
     </form>
+  )
+}
+
+/** Reports that are still open and that this admin has not opened yet. Opening one, or "Mark all as read", clears its dot. */
+function Bell() {
+  const [open, setOpen] = useState(false)
+  const [, bump] = useState(0)
+  const box = useRef<HTMLDivElement>(null)
+  const list = notifications()
+  const unread = list.filter((n) => n.unread).length
+  useEffect(() => {
+    if (!open) return
+    const out = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', out); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', out); document.removeEventListener('keydown', esc) }
+  }, [open])
+  const ago = (iso: string) => { const m = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 6e4)); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago` }
+  return (
+    <div className="adm-bell" ref={box}>
+      <button className="adm-bell__btn" aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}>
+        <Icon name="bell" size={22} />{unread > 0 && <b>{unread > 9 ? '9+' : unread}</b>}
+      </button>
+      {open && (
+        <div className="adm-bell__pop" role="region" aria-label="Notifications">
+          <div className="adm-bell__head"><h2>Notifications</h2><button className="adm-bell__all" disabled={!unread} onClick={() => { markSeen(list.map((n) => n.report.ref)); bump((x) => x + 1) }}>Mark all as read</button></div>
+          {list.length === 0 ? <p className="adm-bell__none">Nothing needs a look. Open reports show up here.</p> : (
+            <ul>
+              {list.slice(0, 6).map(({ report: r, unread: u }) => (
+                <li key={r.ref}>
+                  <Link to={`/admin/reports/${r.ref}`} className={`adm-bell__row${u ? ' is-new' : ''}`} onNav={() => { markSeen([r.ref]); setOpen(false) }}>
+                    <Tile icon={CATEGORIES.find((c) => c.id === r.category)?.icon ?? 'clipboard'} size="sm" />
+                    <span><b>{u ? 'New report: ' : ''}{catLabel(r.category)}</b><small>{r.barangay} · {ago(r.submittedAt)}</small></span>
+                    {u && <i aria-hidden="true" />}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link to="/admin/reports" className="adm-bell__foot" onNav={() => setOpen(false)}>View all reports<Icon name="right" size={16} /></Link>
+        </div>
+      )}
+    </div>
   )
 }
