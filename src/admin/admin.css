@@ -897,3 +897,12 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
   .adm-content .adm-sch__dow button, .adm-content .adm-sch__tabs button { min-height: 54px; font-size: 1rem; }
   .adm-content .adm-pager .adm-btn { min-height: 50px; padding-inline: 22px; }
 }
+
+/* "Clear all": at the end of the filter row on wide screens, otherwise right-aligned under the filters; full width on phones */
+.adm .adm-filters .adm-filters__clear { justify-self: end; }
+@media (min-width: 1600px) {
+  .adm .adm-filters:has(.adm-filters__clear) { grid-template-columns: minmax(220px, 1.4fr) repeat(4, minmax(200px, 1fr)) auto; }
+  .adm .adm-filters:has(.adm-filters__clear) > .adm-field:first-child { grid-column: auto; }
+  .adm .adm-filters .adm-filters__clear { grid-column: auto; align-self: end; padding-inline: 20px; }
+}
+@media (max-width: 767px) { .adm .adm-filters .adm-filters__clear { justify-self: stretch; } }
