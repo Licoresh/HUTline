@@ -675,3 +675,19 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 .adm-tabs:has(> :nth-child(7)) { grid-template-columns: repeat(12, minmax(0, 1fr)) !important; }
 .adm-tabs:has(> :nth-child(7)) > * { grid-column: span 3; } .adm-tabs:has(> :nth-child(7)) > :nth-child(n+5) { grid-column: span 4; }
 @media (min-width: 1100px) { .adm .adm-tabs:has(> :nth-child(7)) { display: inline-flex; } .adm .adm-tabs:has(> :nth-child(7)) > * { grid-column: auto; } }
+
+/* report next-step card: the two actions side by side, evenly sized */
+.adm-action__btns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; width: 100%; margin-top: 12px; }
+.adm-action__btns .adm-btn { width: 100%; min-height: 46px; border-radius: var(--r-m) !important; margin: 0 !important; justify-content: center; }
+.adm-action > .adm-action__btns, .adm-action div + .adm-action__btns { margin-top: 12px; }
+
+/* tabs: clean edges. One soft outer corner radius, no underline curve, selected = tinted cell with teal text */
+.adm .adm-tabs { border-radius: 12px !important; padding: 1px !important; overflow: hidden; }
+.adm .adm-tabs button, .adm .adm-tabs button[aria-pressed='true'] { box-shadow: none !important; }
+.adm .adm-tabs button[aria-pressed='true'] { font-weight: 700; }
+.adm .adm-tabs button:first-child { border-top-left-radius: 11px !important; border-bottom-left-radius: 11px !important; }
+.adm .adm-tabs button:last-child { border-top-right-radius: 11px !important; border-bottom-right-radius: 11px !important; }
+@media (min-width: 1100px) { .adm .adm-tabs button { padding: 0 var(--s-5); white-space: nowrap; } }
+
+/* seven tabs: all in one row when there is room, otherwise four over three that fill the width */
+@media (min-width: 640px) and (max-width: 1099px) { .adm .adm-tabs:has(> :nth-child(7)) { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; } .adm .adm-tabs:has(> :nth-child(7)) > * { grid-column: auto !important; } }

@@ -258,12 +258,12 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
       <section className="adm-action" aria-label="Update status">
         {!editing ? (
           <>
-            <div><b>Where this report stands</b><p className="adm-muted">{r.status === 'invalid' ? 'Closed as not valid. You can reopen it if new information comes in.' : r.status === 'resolved' ? 'Closed. You can reopen it if the problem comes back.' : `Next step: ${STATUS_LABEL[NEXT[r.status]!].toLowerCase()}.`}</p></div>
-            <div className="adm-acts--wrap"><Btn variant="primary" onClick={() => { setEditing(true); setTo(NEXT[r.status] ?? 'review') }}>{NEXT_VERB[r.status]}</Btn>{!isClosed(r.status) && <Btn variant="secondary" icon="close" onClick={() => { setEditing(true); setTo('invalid') }}>Not valid</Btn>}</div>
+            <div><b>Where this report stands</b><p className="adm-muted">{r.status === 'invalid' ? 'Closed as not valid. You can reopen it if new information comes in.' : r.status === 'resolved' ? 'Closed. You can reopen it if the problem comes back.' : r.status === 'field' ? 'Next step: resolved, or not valid if the field check found no problem.' : `Next step: ${STATUS_LABEL[NEXT[r.status]!].toLowerCase()}.`}</p></div>
+            <div className="adm-action__btns"><Btn variant="primary" onClick={() => { setEditing(true); setTo(NEXT[r.status] ?? 'review') }}>{NEXT_VERB[r.status]}</Btn>{r.status === 'field' && <Btn variant="secondary" icon="close" onClick={() => { setEditing(true); setTo('invalid') }}>Not valid</Btn>}</div>
           </>
         ) : (
           <form className="adm-form" onSubmit={submit} noValidate>
-            <Field label="Move to" error={err.status}>{(p) => <Select {...p} value={to} onChange={(e) => setTo(e.target.value as ReportStatus)}>{ALL_STATUS.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{s === r.status ? ' (current)' : ''}</option>)}</Select>}</Field>
+            <Field label="Move to" error={err.status}>{(p) => <Select {...p} value={to} onChange={(e) => setTo(e.target.value as ReportStatus)}>{ALL_STATUS.filter((s) => s !== 'invalid' || r.status === 'field' || r.status === 'invalid').map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{s === r.status ? ' (current)' : ''}</option>)}</Select>}</Field>
             {to === 'invalid' && <Field label="Why is it not valid?" hint="The resident sees this reason.">{(p) => <Select {...p} value={reason} onChange={(e) => setReason(e.target.value)}>{INVALID_REASONS.map((x) => <option key={x} value={x}>{x}</option>)}</Select>}</Field>}
             <Field label="Note for the timeline" error={err.note} hint="Say what was checked or decided. Do not promise a visit time unless one is confirmed.">{(p) => <textarea {...p} rows={3} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} autoFocus />}</Field>
             <div className="adm-form__acts"><Btn variant="secondary" type="button" onClick={() => setEditing(false)}>Cancel</Btn><Btn variant="primary" type="submit">Save status</Btn></div>
