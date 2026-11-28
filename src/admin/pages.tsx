@@ -476,9 +476,9 @@ const initials = (n: string) => n.split(' ').map((w) => w[0]).slice(0, 2).join('
 export function Residents({ detailId, who }: { detailId?: string; who: string }) {
   const [version, setVersion] = useState(0)
   const [q, setQ] = useState('')
-  const [state, setState] = useState<'all' | 'in' | 'out'>('all')
+  const [brgy, setBrgy] = useState('all')
   const all = useMemo(() => residents(), [version])
-  const rows = all.filter((r) => (state === 'all' ? true : state === 'in' ? r.signedIn : !r.signedIn) && (!q.trim() || `${r.name} ${r.email} ${r.barangay}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const rows = all.filter((r) => (brgy === 'all' || r.psgc === brgy) && (!q.trim() || `${r.name} ${r.email} ${r.barangay}`.toLowerCase().includes(q.trim().toLowerCase())))
   const detail = detailId ? all.find((r) => r.id === detailId) : undefined
   const sent = all.reduce((n, r) => n + r.reports.length, 0)
   const open = all.reduce((n, r) => n + r.reports.filter((x) => !isClosed(x.status)).length, 0)
@@ -495,12 +495,9 @@ export function Residents({ detailId, who }: { detailId?: string; who: string })
         {stats.map((c) => <div key={c.k} className="adm-stat"><span className="adm-stat__top"><Tile icon={c.icon} size="sm" />{c.k}</span><b>{c.v}</b><span className="adm-stat__n">{c.n}</span></div>)}
       </div>
       <div className="adm-toolbar">
-        <div className="adm-tabs" role="group" aria-label="Filter by sign-in">
-          {([['all', 'All'], ['in', 'Signed in'], ['out', 'Signed out']] as const).map(([id, label]) => <button key={id} aria-pressed={state === id} onClick={() => setState(id)}>{label}<span>{id === 'all' ? all.length : all.filter((r) => (id === 'in') === r.signedIn).length}</span></button>)}
-        </div>
-        <div className="adm-filters adm-filters--one" role="search"><Field label="Search">{(f) => <input {...f} type="search" value={q} placeholder="Name, e-mail or barangay" onChange={(e) => setQ(e.target.value)} />}</Field></div>
+        <div className="adm-filters adm-filters--two" role="search"><Field label="Search">{(f) => <input {...f} type="search" value={q} placeholder="Name or e-mail" onChange={(e) => setQ(e.target.value)} />}</Field><Field label="Barangay">{(f) => <Select {...f} value={brgy} onChange={(e) => setBrgy(e.target.value)}><option value="all">All barangays</option>{[...BARANGAYS].sort((x, y) => x.name.localeCompare(y.name)).map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</Select>}</Field></div>
       </div>
-      {rows.length === 0 ? <Empty icon="user" title="No residents match" body="Try a different search or filter." action={<Btn onClick={() => { setQ(''); setState('all') }}>Clear</Btn>} /> : (
+      {rows.length === 0 ? <Empty icon="user" title="No residents match" body="Try a different search or filter." action={<Btn onClick={() => { setQ(''); setBrgy('all') }}>Clear</Btn>} /> : (
         <>
           <div className="adm-tablewrap">
             <table className="adm-table">
