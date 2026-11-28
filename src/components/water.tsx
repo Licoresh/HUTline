@@ -65,7 +65,7 @@ export function WaterFx() {
     const rings: { x: number; y: number; age: number; power: number }[] = []
     const colour = () => getComputedStyle(cv).getPropertyValue('--water').trim() || '#2f9bff'
     let water = colour()
-    const level = () => Math.max(22, Math.min(36, H * 0.14)) // resting water height
+    const level = () => Math.max(12, Math.min(18, H * 0.07)) // resting water height
     const resize = () => {
       const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1)
       W = r.width; H = r.height

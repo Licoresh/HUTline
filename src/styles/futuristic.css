@@ -914,3 +914,6 @@ button.fstep__btn:hover .fstep__l { color: var(--c-teal-700); text-decoration: u
 
 /* the rain and the water are one canvas */
 .pulse__fx { position: absolute; inset: 0; width: 100%; height: 100%; bottom: 0 !important; opacity: 1 !important; z-index: 0 !important; display: block; }
+
+/* the water rests lower, so the status chip and the source line stay clear of it */
+.pulse:not(.pulse--compact) { padding-bottom: 44px; }
