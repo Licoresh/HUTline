@@ -167,7 +167,7 @@ export function Reports({ detailRef, who }: { detailRef?: string; who: string })
             <Field label="Problem">{(p) => <select {...p} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1) }}><option value="all">All problems</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>}</Field>
             <Field label="Barangay">{(p) => <select {...p} value={brgy} onChange={(e) => { setBrgy(e.target.value); setPage(1) }}><option value="all">All barangays</option>{withBrgy.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</select>}</Field>
             <Field label="Record type" hint={undefined}>{(p) => <select {...p} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}><option value="all">All records</option><option value="resident">Full reports</option><option value="community">Public records</option></select>}</Field>
-            <Field label="Sort by">{(p) => <select {...p} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="status">Needs action first</option><option value="new">Newest first</option><option value="old">Oldest first</option></select>}</Field>
+            <Field label="Sort by">{(p) => <select {...p} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="status">Urgent first</option><option value="new">Newest first</option><option value="old">Oldest first</option></select>}</Field>
           </div>
           {filtered && <Btn variant="quiet" onClick={reset} className="adm-filters__clear">Clear all</Btn>}
         </div>
@@ -281,7 +281,9 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
         <>
           <section><h4 className="adm-sec">What the resident wrote</h4><p className="adm-quote">{f.description || 'No description.'}</p></section>
           <section><h4 className="adm-sec">Video</h4>
-            {video ? <video className="adm-video" src={video} controls playsInline /> : <p className="adm-muted">{f.evidence?.kind === 'none' ? 'No video. The resident continued without one.' : f.evidence ? `A ${f.evidence.durationS ?? 5}-second video is attached to this report.` : 'No video was added.'}</p>}
+            {video ? <video className="adm-video" src={video} controls playsInline /> : (
+              <div className="adm-evidence"><Tile icon={f.evidence && f.evidence.kind !== 'none' ? 'video' : 'camera'} size="lg" /><div><b>{f.evidence?.kind === 'none' ? 'No video' : f.evidence ? `${f.evidence.durationS ?? 5}-second video attached` : 'No video added'}</b><p className="adm-muted">{f.evidence?.kind === 'none' ? 'The resident continued without one.' : f.evidence ? 'Attached to this report by the resident.' : 'The resident did not add one.'}</p></div></div>
+            )}
           </section>
         </>
       ) : <p className="adm-note"><Icon name="info" size={16} />This is a public record: only the problem, the place and the status are known. The resident’s words, exact spot and video are not available.</p>}
@@ -551,6 +553,7 @@ function ResidentDetail({ r, who, onClose, onChanged }: { r: Resident; who: stri
 }
 
 /* ================= Activity ================= */
+const actIcon = (action: string): IconName => (/notice/i.test(action) ? 'bell' : /status/i.test(action) ? 'clipboard' : /sign/i.test(action) ? 'lock' : /barangay|notification|resident|name/i.test(action) ? 'user' : /export|reset|clear/i.test(action) ? 'refresh' : 'list')
 export function Activity() {
   const [page, setPage] = useState(1)
   const log = useMemo(() => loadAdmin().audit, [])
@@ -562,12 +565,12 @@ export function Activity() {
         <>
           <div className="adm-tablewrap">
             <table className="adm-table adm-table--static">
-              <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Record</th></tr></thead>
-              <tbody>{log.slice((at - 1) * 15, at * 15).map((a) => <tr key={a.id}><td>{when(a.at)}</td><td>{a.who}</td><td>{a.action}</td><td>{a.target}</td></tr>)}</tbody>
+              <thead><tr><th>Action</th><th>Record</th><th>Who</th><th>When</th></tr></thead>
+              <tbody>{log.slice((at - 1) * 15, at * 15).map((a) => <tr key={a.id}><td><div className="adm-cell"><Tile icon={actIcon(a.action)} /><b className="adm-strong">{a.action}</b></div></td><td>{a.target}</td><td>{a.who}</td><td className="adm-nowrap">{when(a.at)}</td></tr>)}</tbody>
             </table>
           </div>
           <ul className="adm-cards">
-            {log.slice((at - 1) * 15, at * 15).map((a) => <li key={a.id} className="adm-rcard"><Tile icon="list" /><span className="adm-rcard__top"><span>{a.action}</span></span><span>{a.target}</span><span className="adm-muted adm-tiny">{a.who} · {when(a.at)}</span></li>)}
+            {log.slice((at - 1) * 15, at * 15).map((a) => <li key={a.id} className="adm-rcard"><Tile icon={actIcon(a.action)} /><span className="adm-rcard__top"><span>{a.action}</span></span><span>{a.target}</span><span className="adm-muted adm-tiny">{a.who} · {when(a.at)}</span></li>)}
           </ul>
           <Pager page={at} pages={pages} total={log.length} per={15} onPage={setPage} />
         </>
@@ -629,7 +632,7 @@ export function Settings({ section, session, rail, onRail, onSession, onSignOut 
             <select aria-label="Rows per page" className="adm-select" value={prefs.pageSize} onChange={(e) => setPref({ pageSize: Number(e.target.value) as AdminPrefs['pageSize'] }, 'Rows per page saved.')}><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></select>
           </SettingRow>
           <SettingRow title="Reports order" desc="How the Reports list is sorted when you open it.">
-            <select aria-label="Reports order" className="adm-select" value={prefs.sort} onChange={(e) => setPref({ sort: e.target.value as AdminPrefs['sort'] }, 'Reports order saved.')}><option value="status">Needs action first</option><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+            <select aria-label="Reports order" className="adm-select" value={prefs.sort} onChange={(e) => setPref({ sort: e.target.value as AdminPrefs['sort'] }, 'Reports order saved.')}><option value="status">Urgent first</option><option value="new">Newest first</option><option value="old">Oldest first</option></select>
           </SettingRow>
           <SettingRow title="Appearance" desc="The admin site is always light. It uses the same colours, icons and type as the resident app."><Badge tone="none" icon="sun">Light only</Badge></SettingRow>
         </section>

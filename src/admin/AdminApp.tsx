@@ -58,12 +58,12 @@ function Gate({ onIn }: { onIn: (s: Session) => void }) {
   return (
     <div className="adm adm-gate">
       <form className="adm-gate__card" onSubmit={submit} noValidate>
-        <div className="adm-gate__brand"><HutMark size={40} /><div><b>HUTline</b><span>Admin</span></div></div>
-        <h1>Sign in to the admin site</h1>
+        <div className="adm-gate__brand"><HutMark size={44} /><div><b>HUTline</b><span>Admin</span></div></div>
+        <h1>Sign in</h1>
         <Field label="Your name" error={err.name}>{(p) => <input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label="Admin access code" error={err.code}>{(p) => <input {...p} type="password" autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} />}</Field>
         <Btn variant="primary" type="submit" busy={busy}>Sign in</Btn>
-        <a className="adm-gate__back" href="/?view=device">Open the resident app</a>
+        <a className="adm-btn adm-btn--quiet adm-gate__back" href="/?view=device"><Icon name="globe" size={18} />Open the resident app</a>
       </form>
     </div>
   )
@@ -138,7 +138,7 @@ function TopSearch() {
   const [v, setV] = useState('')
   return (
     <form className="adm-top__search" role="search" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { nav(`/admin/reports?q=${encodeURIComponent(v.trim())}`); setV('') } }}>
-      <input type="search" value={v} onChange={(e) => setV(e.target.value)} placeholder="Find a report, for example HUT-4K7Q2M" aria-label="Find a report" />
+      <input type="search" value={v} onChange={(e) => setV(e.target.value)} placeholder="Find a report" aria-label="Find a report" />
     </form>
   )
 }

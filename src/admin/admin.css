@@ -390,3 +390,66 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 .adm-tab svg { padding: 4px 14px; }
 @media (max-width: 767px) { .adm-hero__drop { top: auto; bottom: 16px; right: 14px; width: 56px; height: 70px; opacity: 0.2; } }
 .adm-tabs, .adm-tabs:not(.adm-tabs--scroll) { grid-auto-flow: row; grid-auto-columns: auto; }
+
+
+/* ================= visual audit pass ================= */
+/* sign in: a roomier card with a clear hierarchy */
+.adm-gate__card { width: min(460px, 100%); padding: 36px; gap: 18px; }
+.adm-gate__card h1 { font-size: 1.75rem; margin-top: 6px; }
+.adm-gate__back { align-self: center; text-decoration: none; margin-top: 2px; }
+@media (max-width: 480px) { .adm-gate__card { padding: 24px 20px; } .adm.adm-gate { align-items: start; padding-top: 12vh; } }
+
+/* report video: a proper block instead of a loose line of text */
+.adm-evidence { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--c-aqua-050); border: 1px solid var(--c-line); border-radius: var(--r-m); } .adm-evidence b { display: block; } .adm-evidence p { font-size: var(--fs-secondary); }
+
+@media (max-width: 767px) {
+  /* cards: the status chip sits under the title so the title keeps the full width */
+  .adm-rcard__top { flex-direction: column; align-items: flex-start; gap: 6px; }
+  /* list rows: icon, title and place, then the chip under them; the chevron on the right */
+  .adm-list__row { grid-template-columns: 40px minmax(0, 1fr) 18px; grid-template-areas: "t m c" "t b c"; align-items: start; row-gap: 6px; }
+  .adm-list__row > :nth-child(1) { grid-area: t; } .adm-list__row > :nth-child(2) { grid-area: m; } .adm-list__row > .status { grid-area: b; justify-self: start; } .adm-list__row > svg { grid-area: c; align-self: center; }
+  .adm-list__main .adm-muted { overflow: visible; }
+  /* card headings: the link drops under the heading instead of squeezing it */
+  .adm-card__head { flex-wrap: wrap; row-gap: 4px; } .adm-card__head h2 { flex: 1 1 100%; } .adm-card__head .adm-more { margin-left: 52px; min-height: 40px; }
+  /* details: short facts sit side by side */
+  .adm-dl { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); } .adm-dl__wide { grid-column: 1 / -1; }
+  /* settings menu: a tidy 3 + 2 grid, the second row sharing the width */
+  .adm-snav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .adm-snav__item { grid-column: span 2; } .adm-snav__item:nth-child(n+4) { grid-column: span 3; }
+}
+@media (max-width: 359px) {
+  /* narrow phones: the bottom bar shows the name of the open page only; the others are icons */
+  .adm-tab { font-size: 0; gap: 0; } .adm-tab[aria-current='page'] { font-size: 0.6875rem; gap: 2px; }
+  .adm-tab svg { padding: 4px 18px; }
+  .adm-legend { grid-template-columns: 1fr; }
+}
+
+/* a collapsed-sidebar preference saved on a desktop must never break the phone layout, where there is no sidebar */
+@media (max-width: 767px) { .adm.adm--rail { grid-template-columns: minmax(0, 1fr); } .adm--rail .adm-side { display: none; } }
+@media (max-width: 359px) {
+  /* icons only on the narrowest phones (names stay available to screen readers); the open page has the filled pill */
+  .adm-tab, .adm-tab[aria-current='page'] { font-size: 0; gap: 0; }
+  .adm-tab svg { padding: 6px 12px; } .adm-tab[aria-current='page'] svg { background: var(--c-aqua-100); }
+}
+
+/* clear separators between grouped buttons: dividers inside a group, a rule above a row of actions */
+.adm-rcard__acts { margin-top: 10px; padding-top: 0; border-top: 1px solid var(--c-line); }
+.adm-rcard__acts .adm-acts { display: flex; width: 100%; gap: 0; flex-wrap: nowrap; }
+.adm-rcard__acts .adm-btn { flex: 1; min-height: 46px; border-radius: 0; padding: 0 var(--s-3); }
+.adm-rcard__acts .adm-btn + .adm-btn { border-left: 1px solid var(--c-line); }
+.adm-table .adm-acts { border: 1px solid var(--c-line); border-radius: var(--r-m); background: var(--c-aqua-050); overflow: hidden; gap: 0; flex-wrap: nowrap; }
+.adm-table .adm-acts .adm-iconbtn { border-radius: 0; } .adm-table .adm-acts .adm-iconbtn + .adm-iconbtn { border-left: 1px solid var(--c-line); }
+.adm-form__acts { border-top: 1px solid var(--c-line); padding-top: 14px; margin-top: 2px; }
+.adm-action .adm-form__acts { border-top-color: var(--c-line-strong); }
+.adm-panel__foot { background: var(--c-aqua-050); }
+.adm-panel__foot .adm-btn--quiet { box-shadow: inset 0 0 0 1px var(--c-line-strong); background: var(--c-surface); }
+.adm-pager > div { gap: 0; border: 1px solid var(--c-line); border-radius: var(--r-m); background: var(--glass); overflow: hidden; flex-wrap: nowrap; }
+.adm-pager > div > * { border-radius: 0; box-shadow: none; } .adm-pager > div > * + * { border-left: 1px solid var(--c-line); }
+.adm-pager > div > .adm-pager__at { padding: 0 var(--s-4); }
+.adm-acts--wrap .adm-btn + .adm-btn { margin-left: 2px; }
+/* wherever lists are cards (below 1100 px) the status chip sits under the title */
+@media (max-width: 1099px) { .adm-rcard__top { flex-direction: column; align-items: flex-start; gap: 6px; } }
+@media (max-width: 767px) {
+  .adm-pager > div { display: grid; grid-template-columns: 1fr auto 1fr; width: 100%; }
+  .adm-pager > div > .adm-btn { min-width: 0; padding: 0 var(--s-2); } .adm-pager > div > .adm-pager__at { padding: 0 var(--s-3); white-space: nowrap; display: grid; place-items: center; }
+}
