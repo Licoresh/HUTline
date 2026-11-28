@@ -662,7 +662,7 @@ export function Settings({ section, session, rail, onRail, onSession, onSignOut 
       case 'access': return (
         <section className="adm-sset">
           <header><h2>How access works</h2><p>What the sign-in does today.</p></header>
-          <SettingRow title="Sign-in" desc="This is a prototype, so any name and any password signs you in. A sample password is filled in for you."><Badge tone="warn" icon="alert">Open</Badge></SettingRow>
+          <SettingRow title="Sign-in" desc="This is a prototype, so any name and any password signs you in. The password is not checked."><Badge tone="warn" icon="alert">Open</Badge></SettingRow>
           <SettingRow title="Session" desc="Your session lasts until you sign out or close this tab. Nothing is remembered on the device afterwards."><Badge tone="info" icon="clock">This tab</Badge></SettingRow>
           <SettingRow title="Roles" desc="Everyone who signs in has full access. There are no separate roles yet."><Badge tone="none" icon="user">One role</Badge></SettingRow>
           <p className="adm-note"><Icon name="alert" size={16} />Before launch, replace this with real server-side accounts, roles and a password, so only HUTline staff can reach the admin site.</p>

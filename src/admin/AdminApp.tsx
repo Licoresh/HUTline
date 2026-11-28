@@ -39,14 +39,11 @@ export default function AdminApp() {
   return <ToastHost><Shell session={session} onSession={setSession} onSignOut={() => { signOut(session.name); setSession(null); history.replaceState({}, '', '/admin') }} /></ToastHost>
 }
 
-/** Shown and filled in on the sign-in screen so a prototype visitor can see what to type. It is not checked. */
-const SAMPLE_PASSWORD = 'hutline123'
-
 function Gate({ onIn }: { onIn: (s: Session) => void }) {
   const [name, setName] = useState('')
-  const [pw, setPw] = useState(SAMPLE_PASSWORD)
+  const [pw, setPw] = useState('')
   const [show, setShow] = useState(false)
-  // A prototype: any name and any password (or none) signs you in. The sample password is filled in for you.
+  // A prototype: any name and any password (or none) signs you in. The password is not checked.
   const submit = (e: FormEvent) => { e.preventDefault(); onIn(signIn(name)) }
   return (
     <div className="adm adm-gate">
@@ -54,7 +51,7 @@ function Gate({ onIn }: { onIn: (s: Session) => void }) {
         <div className="adm-gate__brand"><HutMark size={44} /><div><b>HUTline</b><span>Admin</span></div></div>
         <h1>Sign in</h1>
         <Field label="Your name" hint="Optional. It is shown next to the changes you make.">{(p) => <input {...p} autoComplete="name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        <Field label="Password" hint={`Sample password: ${SAMPLE_PASSWORD}. Any password works in this prototype.`}>{(p) => <div className="adm-pw"><input {...p} type={show ? 'text' : 'password'} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /><button type="button" className="adm-pw__eye" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}><Icon name="eye" size={20} /></button></div>}</Field>
+        <Field label="Password">{(p) => <div className="adm-pw"><input {...p} type={show ? 'text' : 'password'} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /><button type="button" className="adm-pw__eye" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}><Icon name="eye" size={20} /></button></div>}</Field>
         <Btn variant="primary" type="submit">Sign in</Btn>
         <a className="adm-btn adm-btn--quiet adm-gate__back" href="/?view=device"><Icon name="globe" size={18} />Open the resident app</a>
       </form>
