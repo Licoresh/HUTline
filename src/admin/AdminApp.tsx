@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { catLabel, CATEGORIES } from '../data/sample'
+import { catLabel, CATEGORIES, STATUS_LABEL } from '../data/sample'
 import { Tile } from './ui'
 import { HutMark, Icon, type IconName } from '../components/icons'
 import './admin.css'
 import { currentSession, loadPrefs, markSeen, notifications, savePrefs, signIn, signOut, type Session } from './data'
 import { Activity, Dashboard, Link, Notices, Reports, Residents, Settings, nav } from './pages'
-import { Btn, Field, ToastHost } from './ui'
+import { Badge, Btn, Field, ToastHost } from './ui'
 
 const NAV: { to: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
   { to: '/admin', label: 'Dashboard', icon: 'home', match: (p) => p === '' },
@@ -139,9 +139,11 @@ function TopSearch() {
 function Bell() {
   const [open, setOpen] = useState(false)
   const [, bump] = useState(0)
+  const [view, setView] = useState<'all' | 'new'>('all')
   const box = useRef<HTMLDivElement>(null)
   const list = notifications()
   const unread = list.filter((n) => n.unread).length
+  const shown = view === 'new' ? list.filter((n) => n.unread) : list
   useEffect(() => {
     if (!open) return
     const out = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
@@ -157,15 +159,25 @@ function Bell() {
       </button>
       {open && (
         <div className="adm-bell__pop" role="region" aria-label="Notifications">
-          <div className="adm-bell__head"><h2>Notifications</h2><button className="adm-bell__all" disabled={!unread} onClick={() => { markSeen(list.map((n) => n.report.ref)); bump((x) => x + 1) }}>Mark all as read</button></div>
-          {list.length === 0 ? <p className="adm-bell__none">Nothing needs a look. Open reports show up here.</p> : (
+          <div className="adm-bell__head">
+            <Tile icon="bell" size="sm" /><h2>Notifications</h2>{unread > 0 && <span className="adm-bell__count">{unread} new</span>}
+            <button className="adm-bell__all" disabled={!unread} onClick={() => { markSeen(list.map((n) => n.report.ref)); bump((x) => x + 1) }}>Mark all read</button>
+          </div>
+          <div className="adm-bell__tabs" role="group" aria-label="Show">
+            {([['all', 'All', list.length], ['new', 'Unread', unread]] as const).map(([id, label, n]) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>{label}<span>{n}</span></button>)}
+          </div>
+          {shown.length === 0 ? <p className="adm-bell__none"><Icon name="checkCircle" size={22} />{list.length === 0 ? 'Nothing needs a look. Open reports show up here.' : 'You are all caught up.'}</p> : (
             <ul>
-              {list.slice(0, 6).map(({ report: r, unread: u }) => (
+              {shown.slice(0, 6).map(({ report: r, unread: u }) => (
                 <li key={r.ref}>
                   <Link to={`/admin/reports/${r.ref}`} className={`adm-bell__row${u ? ' is-new' : ''}`} onNav={() => { markSeen([r.ref]); setOpen(false) }}>
-                    <Tile icon={CATEGORIES.find((c) => c.id === r.category)?.icon ?? 'clipboard'} size="sm" />
-                    <span><b>{u ? 'New report: ' : ''}{catLabel(r.category)}</b><small>{r.barangay} · {ago(r.submittedAt)}</small></span>
-                    {u && <i aria-hidden="true" />}
+                    <Tile icon={CATEGORIES.find((c) => c.id === r.category)?.icon ?? 'clipboard'} />
+                    <span>
+                      <b>{catLabel(r.category)}</b>
+                      <small>{r.barangay}{r.sitio ? ` · ${r.sitio}` : ''}</small>
+                      <small className="adm-bell__meta"><Badge tone={r.status === 'field' ? 'warn' : r.status === 'review' ? 'info' : 'none'}>{STATUS_LABEL[r.status]}</Badge>{ago(r.submittedAt)}</small>
+                    </span>
+                    {u && <i aria-label="Unread" />}
                   </Link>
                 </li>
               ))}
