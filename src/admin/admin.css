@@ -586,3 +586,12 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 .adm-chips { display: flex; flex-wrap: wrap; gap: 8px; max-height: 220px; overflow-y: auto; padding: 10px; border: 1px solid var(--c-line-strong); border-radius: var(--r-m); background: var(--c-aqua-050); }
 .adm-chip { position: relative; display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: var(--r-pill); background: var(--c-surface); box-shadow: inset 0 0 0 1px var(--c-line-strong); font-size: 0.875rem; font-weight: var(--fw-semibold); color: var(--c-text); cursor: pointer; }
 .adm-chip.is-on { background: var(--c-grad); color: #fff; box-shadow: none; }
+
+/* hover and pressed: the same tinted fill as the settings menu's active cell, on every button */
+.adm .adm-btn--secondary:hover:not(:disabled), .adm .adm-btn--secondary:active:not(:disabled),
+.adm .adm-btn--quiet:hover:not(:disabled), .adm .adm-btn--quiet:active:not(:disabled),
+.adm .adm-iconbtn:hover, .adm .adm-iconbtn:active,
+.adm .adm-acts .adm-btn:hover, .adm .adm-acts .adm-btn:active, .adm .adm-acts .adm-iconbtn:hover, .adm .adm-acts .adm-iconbtn:active,
+.adm .adm-rcard__acts .adm-acts .adm-btn:hover, .adm .adm-rcard__acts .adm-acts .adm-btn:active,
+.adm .adm-panel__foot .adm-btn--secondary:hover, .adm .adm-panel__foot .adm-btn--secondary:active,
+.adm .adm-chip:hover:not(.is-on), .adm .adm-areaopt:hover:not(.is-on) { background: color-mix(in srgb, var(--c-teal-600) 14%, var(--c-surface)); }
