@@ -16,9 +16,12 @@ export function Schedule() {
   const psgc = s.areaPsgc
   const outage = supplyOutage(psgc)
   // When regular supply windows are on hold, the rotation is what residents need first.
+  const notice = serviceFor(psgc, now).notice
+  // The ration rotation only applies while supply is interrupted, or when there are no regular windows to follow.
+  const rationOn = !!outage || !!notice || !hasSchedule(psgc)
   const [tab, setTab] = useState<Tab>(outage ? 'ration' : 'supply')
   useEffect(() => { setTab(supplyOutage(psgc) ? 'ration' : 'supply') }, [psgc])
-  const notice = serviceFor(psgc, now).notice
+  useEffect(() => { if (!rationOn) setTab('supply') }, [rationOn])
   const days = Array.from({ length: 7 }, (_, i) => new Date(now + i * 86400000))
   const ration = rationFor(psgc)
   const trip = nextRationTrip(psgc, now)
@@ -68,7 +71,7 @@ export function Schedule() {
           <>
             <div className="seg seg--tabs seg--two span-all" role="tablist" aria-label="Schedule type">
               <button role="tab" aria-selected={tab === 'supply'} onClick={() => setTab('supply')}><Icon name="calendar" size={16} /><span>Supply windows</span>{outage && <sup className="seg__count seg__count--float">On hold</sup>}</button>
-              <button role="tab" aria-selected={tab === 'ration'} onClick={() => setTab('ration')}><Icon name="tanker" size={18} /><span>Ration rotation</span></button>
+              <button role="tab" aria-selected={tab === 'ration'} disabled={!rationOn} onClick={() => setTab('ration')}><Icon name="tanker" size={18} /><span>Ration rotation</span>{!rationOn && <sup className="seg__count seg__count--float">Not needed</sup>}</button>
             </div>
             {notice && <div className="span-all"><Banner tone="warn" icon="alert"><b>{outage ? 'Supply is interrupted.' : 'An interruption notice is active.'}</b> {outage ? 'Water trucks are serving the barangay on the rotation below.' : 'The regular schedule may not apply until it ends.'} <button className="linkbtn" onClick={() => push({ name: 'notice', id: notice.id })}>Read the notice</button></Banner></div>}
             {tab === 'supply' ? (

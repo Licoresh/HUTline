@@ -204,3 +204,5 @@ button.srow:hover { background: var(--c-aqua-050); }
   .dscene { grid-area: scene; align-self: center; min-height: 0; } .dscene svg { width: min(100%, 540px); }
   .welcome__title { font-size: 2.5rem; margin-top: var(--s-8); }
 }
+
+.seg--tabs button:disabled { opacity: 0.55; cursor: not-allowed; }
