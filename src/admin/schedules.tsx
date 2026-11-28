@@ -122,7 +122,7 @@ export function Schedules({ who }: { who: string }) {
   }
   const setDay = (d: number, w: Win[]) => setSupply((s) => ({ ...s, [d]: w }))
   const setTrip = (id: string, patch: Partial<Trip>) => setTrips((l) => l.map((t) => (t.id === id ? { ...t, ...patch } : t)))
-  const status = init.edited ? <Badge tone="ok" icon="checkCircle">Edited here</Badge> : init.sample ? <Badge tone="none" icon="calendar">Sample schedule</Badge> : <Badge tone="warn" icon="alert">No schedule yet</Badge>
+  const status = init.edited ? <Badge tone="ok" icon="checkCircle">Edited here</Badge> : init.sample ? null : <Badge tone="warn" icon="alert">No schedule yet</Badge>
 
   return (
     <>
