@@ -8,7 +8,7 @@ import { Badge, Btn, Confirm, Empty, ErrorBox, Field, IconBtn, PageHead, Pager, 
 import type { IconName } from '../components/icons'
 
 export const nav = (to: string) => { history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')) }
-export const Link = ({ to, children, className }: { to: string; children: React.ReactNode; className?: string }) => <a href={to} className={className} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); nav(to) }}>{children}</a>
+export const Link = ({ to, children, className, ...rest }: { to: string; children: React.ReactNode; className?: string; 'data-s'?: string; 'aria-current'?: 'page' }) => <a href={to} className={className} {...rest} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); nav(to) }}>{children}</a>
 
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { dateStyle: 'medium' })
@@ -33,15 +33,17 @@ export function Dashboard({ name }: { name: string }) {
   const s = useMemo(() => summary(), [])
   const queue = useMemo(() => allReports().filter((r) => r.status !== 'resolved').sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.submittedAt.localeCompare(b.submittedAt)).slice(0, 6), [])
   const cards = [
-    { k: 'Open reports', v: s.open, note: `of ${s.total} in total`, to: '/admin/reports?status=open', icon: 'clipboard' as const },
-    { k: 'Awaiting first review', v: s.awaiting, note: s.awaiting ? 'Nobody has looked at these yet' : 'All reports have been looked at', to: '/admin/reports?status=received', icon: 'clock' as const, hot: s.awaiting > 0 },
-    { k: 'In field check', v: s.field, note: 'A crew visit was requested', to: '/admin/reports?status=field', icon: 'wrench' as const },
-    { k: 'Active notices', v: s.activeNotices, note: `${s.upcomingNotices} upcoming`, to: '/admin/notices', icon: 'bell' as const },
+    { k: 'Open reports', v: s.open, note: `of ${s.total} in total`, to: '/admin/reports?status=open', icon: 'clipboard' as const, tone: 'review' },
+    { k: 'Awaiting first review', v: s.awaiting, note: s.awaiting ? 'Nobody has looked at these yet' : 'All reports have been looked at', to: '/admin/reports?status=received', icon: 'clock' as const, hot: s.awaiting > 0, tone: 'received' },
+    { k: 'In field check', v: s.field, note: 'A crew visit was requested', to: '/admin/reports?status=field', icon: 'wrench' as const, tone: 'field' },
+    { k: 'Active notices', v: s.activeNotices, note: `${s.upcomingNotices} upcoming`, to: '/admin/notices', icon: 'bell' as const, tone: 'active' },
   ]
   const total = Math.max(1, s.total)
   return (
     <>
       <section className="pulse pulse--info adm-hero" aria-label="Summary">
+        <i className="adm-hero__drop" aria-hidden="true" />
+        <i className="adm-hero__wave" aria-hidden="true" />
         <p className="pulse__area">Iligan City · all barangays</p>
         <h1 className="pulse__status">{`${greeting()}, ${name.split(' ')[0]}`}</h1>
         <p className="pulse__detail">{s.open === 0 ? 'Every report is resolved.' : `${s.open} ${s.open === 1 ? 'report is' : 'reports are'} open${s.awaiting ? `, ${s.awaiting} waiting for a first review` : ''}.`} {s.activeNotices} {s.activeNotices === 1 ? 'notice is' : 'notices are'} active for residents.</p>
@@ -53,7 +55,7 @@ export function Dashboard({ name }: { name: string }) {
       </section>
       <div className="adm-stats">
         {cards.map((c) => (
-          <Link key={c.k} to={c.to} className={`adm-stat${c.hot ? ' adm-stat--hot' : ''}`}><span className="adm-stat__top"><Tile icon={c.icon} size="sm" />{c.k}</span><b>{c.v}</b><span className="adm-stat__n">{c.note}</span></Link>
+          <Link key={c.k} to={c.to} className={`adm-stat${c.hot ? ' adm-stat--hot' : ''}`} data-s={c.tone}><span className="adm-stat__top"><Tile icon={c.icon} size="sm" />{c.k}</span><b>{c.v}</b><span className="adm-stat__n">{c.note}</span></Link>
         ))}
       </div>
       <div className="adm-dash">
@@ -155,7 +157,7 @@ export function Reports({ detailRef, who }: { detailRef?: string; who: string })
       <PageHead icon="clipboard" title="Reports" sub="Problems residents reported, most urgent first. Open one to read it and move it to the next step." />
       {err && <ErrorBox text={err} retry={() => setVersion((v) => v + 1)} />}
       <div className="adm-toolbar">
-        <div className="adm-tabs adm-tabs--scroll" role="group" aria-label="Filter by status">
+        <div className="adm-tabs" role="group" aria-label="Filter by status">
           {tabs.map((tb) => <button key={tb.id} aria-pressed={status === tb.id} onClick={() => { setStatus(tb.id); setPage(1) }}>{tb.label}<span>{tb.n}</span></button>)}
         </div>
         <div className="adm-filters" role="search">
@@ -194,7 +196,7 @@ export function Reports({ detailRef, who }: { detailRef?: string; who: string })
           <ul className="adm-cards">
             {view.map((r) => (
               <li key={r.ref}>
-                <Link to={`/admin/reports/${r.ref}`} className="adm-rcard">
+                <Link to={`/admin/reports/${r.ref}`} className="adm-rcard" data-s={r.status}>
                   <Tile icon={catIcon(r.category)} />
                   <span className="adm-rcard__top"><span>{catLabel(r.category)}</span><StatusBadge s={r.status} /></span>
                   <span className="adm-muted adm-tiny">{r.ref}{r.origin === 'community' ? ' · Public record' : ''}</span>
@@ -341,7 +343,7 @@ export function Notices({ who }: { who: string }) {
             {view.map((n) => {
               const p = phaseOf(n, now)
               return (
-                <li key={n.id} className="adm-rcard">
+                <li key={n.id} className="adm-rcard" data-s={p}>
                   <Tile icon={KIND_ICON[n.kind]} />
                   <span className="adm-rcard__top"><span>{n.title.en}</span><Badge tone={PHASE_TONE[p]} icon={PHASE_ICON[p]}>{PHASE_LABEL[p]}</Badge></span>
                   <span className="adm-muted adm-tiny">{KIND_LABEL[n.kind]} · {n.id}</span>
@@ -487,7 +489,7 @@ export function Residents({ detailId, who }: { detailId?: string; who: string })
           <ul className="adm-cards">
             {rows.map((r) => (
               <li key={r.id}>
-                <Link to={`/admin/residents/${r.id}`} className="adm-rcard">
+                <Link to={`/admin/residents/${r.id}`} className="adm-rcard" data-s={r.signedIn ? 'resolved' : 'received'}>
                   <span className="adm-avatar">{initials(r.name)}</span>
                   <span className="adm-rcard__top"><span>{r.name}</span><Badge tone={r.signedIn ? 'ok' : 'none'} icon={r.signedIn ? 'checkCircle' : 'lock'}>{r.signedIn ? 'Signed in' : 'Signed out'}</Badge></span>
                   <span className="adm-muted adm-tiny">{r.email}</span>

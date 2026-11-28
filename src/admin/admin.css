@@ -233,7 +233,6 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 /* The admin site has no animation: nothing moves, fades or slides, and the hero card is still. */
 .adm *, .adm *::before, .adm *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 .adm-stat:hover { transform: none; } .adm-btn:active:not(:disabled) { transform: none; }
-.adm-hero .pulse__rings, .adm-hero::before, .adm-hero::after { display: none; }
 
 /* ================= settings: a section menu beside setting rows (GitHub, Stripe and Google style) ================= */
 .adm-settings { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -311,3 +310,83 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
   .adm-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .adm-filters > .adm-field:first-child { grid-column: 1 / -1; } .adm-filters__clear { grid-column: 1 / -1; }
 }
+
+/* the status tabs never scroll out of view: below 1100 px they become an even grid, label over count */
+@media (max-width: 1099px) {
+  .adm-tabs--scroll { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); overflow: visible; width: 100%; align-self: stretch; border-radius: var(--r-l); }
+  .adm-tabs--scroll button { flex-direction: column; justify-content: center; gap: 0; min-height: 52px; padding: 6px 4px; line-height: 1.2; border-radius: var(--r-m); white-space: normal; text-align: center; }
+  .adm-tabs--scroll button span { font-size: 0.9375rem; font-weight: var(--fw-semibold); opacity: 1; }
+}
+@media (max-width: 767px) { .adm-tabs--scroll { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* settings menu: every section is always visible, never scrolled out of sight */
+@media (max-width: 1023px) {
+  .adm-snav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; gap: 4px; }
+  .adm-snav__item { min-width: 0; padding: 6px 8px; justify-content: center; gap: 8px; } .adm-snav__item b { font-size: var(--fs-secondary); }
+}
+@media (max-width: 767px) {
+  .adm-snav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .adm-snav__item { flex-direction: column; gap: 4px; min-height: 68px; padding: 8px 4px; text-align: center; } .adm-snav__item b { font-size: var(--fs-meta); }
+}
+
+
+/* status filter: pills where there is room, a single clear select where there is not (nothing scrolls out of view) */
+.adm-statusfilter { display: none; }
+.adm-tabs { background: var(--c-aqua-050); box-shadow: inset 0 0 0 1px var(--c-line); }
+@media (max-width: 1099px) {
+  .adm-tabs--scroll { display: none; }
+  .adm-statusfilter { display: block; padding: 14px; background: var(--glass); backdrop-filter: blur(8px); border: 1px solid var(--c-line); border-radius: var(--r-l); }
+}
+
+.adm-filters__status { display: none; }
+@media (max-width: 1099px) {
+  .adm-statusfilter { display: none; }
+  .adm-filters__status { display: block; grid-column: 1 / -1; }
+  .adm-filters > .adm-field:first-child { grid-column: 1 / -1; }
+}
+
+
+/* ONE tab pattern on every page (Reports, Notices, Residents): an inline pill row where there is room, an even grid of equal pills where there is not */
+.adm-filters__status, .adm-statusfilter { display: none !important; }
+.adm-tabs { background: var(--glass); box-shadow: inset 0 0 0 1px var(--c-line); backdrop-filter: blur(8px); }
+@media (max-width: 1099px) {
+  .adm-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; padding: 6px; border-radius: var(--r-l); overflow: visible; align-self: stretch; }
+  .adm-tabs:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .adm-tabs:has(> :nth-child(6)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .adm-tabs button { flex-direction: column; justify-content: center; gap: 0; min-height: 52px; padding: 6px 4px; line-height: 1.2; border-radius: var(--r-m); white-space: normal; text-align: center; }
+  .adm-tabs button span { font-size: 0.9375rem; font-weight: var(--fw-semibold); opacity: 1; }
+}
+@media (max-width: 767px) { .adm-tabs:has(> :nth-child(6)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+
+/* ================= more character, still without any motion ================= */
+/* colour carries meaning: a status stripe on cards and a tone on stat tiles */
+.adm-rcard[data-s], .adm-stat[data-s] { position: relative; overflow: hidden; }
+.adm-rcard[data-s]::before, .adm-stat[data-s]::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--tone, var(--c-line-strong)); }
+[data-s='received'] { --tone: #8fa3b5; } [data-s='review'] { --tone: #2f9bff; } [data-s='field'] { --tone: #e39a2d; } [data-s='resolved'] { --tone: #2fbf86; }
+[data-s='active'] { --tone: #e5384a; } [data-s='upcoming'] { --tone: #2f9bff; } [data-s='ended'] { --tone: #8fa3b5; }
+.adm-stat[data-s] .adm-tile { color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, transparent); }
+.adm-stat--hot[data-s] .adm-tile { background: var(--c-grad); color: #fff; }
+.adm-table tbody tr td:first-child { box-shadow: none; }
+
+/* the summary card: a faint drop and a still wave, the resident app's water motif (real elements, so the card keeps its own corner marks and grid) */
+.adm-hero { position: relative; }
+.adm-hero__drop { position: absolute; right: 18px; top: 12px; width: 110px; height: 140px; opacity: 0.16; pointer-events: none; z-index: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3.5c3.4 4.3 6 7.4 6 10.5a6 6 0 0 1-12 0c0-3.1 2.6-6.2 6-10.5z' fill='%232f9bff'/%3E%3C/svg%3E") center / contain no-repeat; }
+.adm-hero__wave { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; opacity: 0.5; pointer-events: none; z-index: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 22' preserveAspectRatio='none'%3E%3Cpath d='M0 11Q20 1 40 11T80 11T120 11T160 11V22H0Z' fill='%232f9bff'/%3E%3C/svg%3E") repeat-x left bottom / 160px 22px; }
+
+@media (max-width: 767px) {
+  /* phone: page headings sit on a card, the bar and tabs get a clearer brand */
+  .adm-pagehead { padding: 14px 16px; background: var(--glass); backdrop-filter: blur(8px); border: 1px solid var(--c-line); border-radius: var(--r-l); box-shadow: var(--e-1); }
+  .adm-pagehead__lead { align-items: flex-start; } .adm-pagehead p { font-size: var(--fs-secondary); }
+  .adm-top { box-shadow: 0 1px 0 var(--c-line), 0 6px 18px rgb(47 155 255 / 0.08); } .adm-top__brand { background: var(--c-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .adm-top__brand svg { filter: none; }
+  .adm-tab svg { padding: 5px 14px; box-sizing: content-box; border-radius: 999px; } .adm-tab[aria-current='page'] svg { background: var(--c-aqua-100); }
+  .adm-stat { padding-left: 18px; } .adm-stat b { color: var(--c-ink); }
+  .adm-card__head h2 { font-size: 1.0625rem; }
+  .adm-list__row { padding: 12px 10px; margin: 0 -10px; }
+  .adm-hero { padding-bottom: 40px; } .adm-hero__drop { width: 80px; height: 100px; right: 10px; top: 14px; }
+}
+.adm-hero__drop, .adm-hero__wave { position: absolute !important; display: block; }
+.adm-tab svg { padding: 4px 14px; }
+@media (max-width: 767px) { .adm-hero__drop { top: auto; bottom: 16px; right: 14px; width: 56px; height: 70px; opacity: 0.2; } }
+.adm-tabs, .adm-tabs:not(.adm-tabs--scroll) { grid-auto-flow: row; grid-auto-columns: auto; }
