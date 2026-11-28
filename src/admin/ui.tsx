@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon, type IconName } from '../components/icons'
 
 /* ---- buttons and badges ---- */
@@ -135,4 +136,60 @@ export function SettingRow({ title, desc, children, danger }: { title: string; d
 }
 export function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {
   return <button role="switch" aria-checked={on} aria-label={label} className={`adm-switch${on ? ' adm-switch--on' : ''}`} onClick={() => onChange(!on)}><i /></button>
+}
+
+/* ---- dropdown: a custom list in place of the browser's own, so it matches the rest of the site ---- */
+export function Select({ value, onChange, children, id, className = '', ...aria }: { value: string | number; onChange: (e: { target: { value: string } }) => void; children: ReactNode; id?: string; className?: string; 'aria-label'?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) {
+  const opts = Children.toArray(children).filter(isValidElement).map((c) => { const e = c as ReactElement<{ value: string | number; children: ReactNode }>; return { value: String(e.props.value), label: e.props.children } })
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState(0)
+  const [box, setBox] = useState<{ left: number; width: number; top?: number; bottom?: number; max: number }>({ left: 0, width: 0, max: 280 })
+  const btn = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const cur = Math.max(0, opts.findIndex((o) => o.value === String(value)))
+  const place = () => {
+    const r = btn.current!.getBoundingClientRect(); const below = window.innerHeight - r.bottom - 12; const up = below < 200 && r.top > below
+    setBox(up ? { left: r.left, width: r.width, bottom: window.innerHeight - r.top + 6, max: Math.min(280, r.top - 12) } : { left: r.left, width: r.width, top: r.bottom + 6, max: Math.min(280, below) })
+  }
+  const show = () => { place(); setAt(cur); setOpen(true) }
+  const pick = (i: number) => { setOpen(false); btn.current?.focus(); if (opts[i] && opts[i].value !== String(value)) onChange({ target: { value: opts[i].value } }) }
+  useEffect(() => {
+    if (!open) return
+    const out = (e: Event) => { if (!list.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setOpen(false) }
+    const close = () => setOpen(false)
+    const sc = (e: Event) => { if (!list.current?.contains(e.target as Node) && e.target !== list.current) setOpen(false) }
+    document.addEventListener('mousedown', out); window.addEventListener('resize', close); document.addEventListener('scroll', sc, true)
+    return () => { document.removeEventListener('mousedown', out); window.removeEventListener('resize', close); document.removeEventListener('scroll', sc, true) }
+  }, [open])
+  useEffect(() => {
+    const l = list.current, c = l?.children[at] as HTMLElement | undefined
+    if (!open || !l || !c) return
+    if (c.offsetTop < l.scrollTop) l.scrollTop = c.offsetTop - 6
+    else if (c.offsetTop + c.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = c.offsetTop + c.offsetHeight - l.clientHeight + 6
+  }, [open, at])
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && open) { e.nativeEvent.stopPropagation(); e.preventDefault(); setOpen(false); return }
+    if (e.key === 'Tab') { setOpen(false); return }
+    if (['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(e.key)) {
+      e.preventDefault()
+      if (!open) { if (e.key !== 'Home' && e.key !== 'End') show(); return }
+      if (e.key === 'ArrowDown') setAt((a) => Math.min(opts.length - 1, a + 1))
+      else if (e.key === 'ArrowUp') setAt((a) => Math.max(0, a - 1))
+      else if (e.key === 'Home') setAt(0)
+      else if (e.key === 'End') setAt(opts.length - 1)
+      else pick(at)
+    }
+  }
+  const lid = useId()
+  return (
+    <>
+      <button ref={btn} type="button" id={id} className={`adm-select2 ${className}`} role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? lid : undefined} aria-activedescendant={open ? `${lid}-${at}` : undefined} {...aria} onClick={() => (open ? setOpen(false) : show())} onKeyDown={key}>
+        <span>{opts[cur]?.label}</span><Icon name="down" size={20} />
+      </button>
+      {open && createPortal(
+        <ul ref={list} id={lid} role="listbox" className="adm-menu2" style={{ left: box.left, width: box.width, top: box.top, bottom: box.bottom, maxHeight: box.max }}>
+          {opts.map((o, i) => <li key={o.value} id={`${lid}-${i}`} role="option" aria-selected={i === cur} className={`${i === at ? 'is-at ' : ''}${i === cur ? 'is-on' : ''}`} onMouseEnter={() => setAt(i)} onMouseDown={(e) => { e.preventDefault(); pick(i) }}><span>{o.label}</span>{i === cur && <Icon name="check" size={18} />}</li>)}
+        </ul>, document.body)}
+    </>
+  )
 }

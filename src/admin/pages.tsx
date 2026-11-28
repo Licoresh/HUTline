@@ -4,7 +4,7 @@ import { BARANGAYS, CATEGORIES, STATUS_LABEL, STATUS_ORDER, brgyName, catLabel, 
 import { evidenceStore } from '../lib/video'
 import type { Announcement, Category, ReportStatus } from '../types'
 import { allNotices, allReports, BUILT_IN_IDS, clearActivity, loadPrefs, noticesCsv, renameSession, savePrefs, type AdminPrefs, residents, updateResident, type Resident, deleteNotice, endNotice, loadAdmin, newNoticeId, reportsCsv, resetAdminChanges, saveNotice, setReportStatus, summary, type AdminReport, type Session } from './data'
-import { Badge, Btn, Confirm, Empty, ErrorBox, Field, IconBtn, PageHead, Pager, Panel, SettingRow, Tile, Toggle, useToast } from './ui'
+import { Badge, Btn, Confirm, Empty, ErrorBox, Field, IconBtn, PageHead, Pager, Panel, SettingRow, Tile, Toggle, useToast, Select } from './ui'
 import type { IconName } from '../components/icons'
 
 export const nav = (to: string) => { history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')) }
@@ -164,10 +164,10 @@ export function Reports({ detailRef, who }: { detailRef?: string; who: string })
           <Field label="Search">{(p) => <input {...p} type="search" value={q} placeholder="Reference, barangay or words" onChange={(e) => { setQ(e.target.value); setPage(1) }} />}</Field>
           <Btn variant="secondary" icon="tune" className="adm-filters__toggle" aria-expanded={fOpen} onClick={() => setFOpen((o) => !o)}>{fOpen ? 'Hide filters' : `More filters${extra ? ` (${extra})` : ''}`}</Btn>
           <div className="adm-filters__more" data-open={fOpen}>
-            <Field label="Problem">{(p) => <select {...p} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1) }}><option value="all">All problems</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>}</Field>
-            <Field label="Barangay">{(p) => <select {...p} value={brgy} onChange={(e) => { setBrgy(e.target.value); setPage(1) }}><option value="all">All barangays</option>{withBrgy.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</select>}</Field>
-            <Field label="Record type" hint={undefined}>{(p) => <select {...p} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}><option value="all">All records</option><option value="resident">Full reports</option><option value="community">Public records</option></select>}</Field>
-            <Field label="Sort by">{(p) => <select {...p} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="status">Urgent first</option><option value="new">Newest first</option><option value="old">Oldest first</option></select>}</Field>
+            <Field label="Problem">{(p) => <Select {...p} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1) }}><option value="all">All problems</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>}</Field>
+            <Field label="Barangay">{(p) => <Select {...p} value={brgy} onChange={(e) => { setBrgy(e.target.value); setPage(1) }}><option value="all">All barangays</option>{withBrgy.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</Select>}</Field>
+            <Field label="Record type" hint={undefined}>{(p) => <Select {...p} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}><option value="all">All records</option><option value="resident">Full reports</option><option value="community">Public records</option></Select>}</Field>
+            <Field label="Sort by">{(p) => <Select {...p} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="status">Urgent first</option><option value="new">Newest first</option><option value="old">Oldest first</option></Select>}</Field>
           </div>
           {filtered && <Btn variant="secondary" onClick={reset} className="adm-filters__clear">Clear all</Btn>}
         </div>
@@ -261,7 +261,7 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
           </>
         ) : (
           <form className="adm-form" onSubmit={submit} noValidate>
-            <Field label="Move to" error={err.status}>{(p) => <select {...p} value={to} onChange={(e) => setTo(e.target.value as ReportStatus)}>{STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{s === r.status ? ' (current)' : ''}</option>)}</select>}</Field>
+            <Field label="Move to" error={err.status}>{(p) => <Select {...p} value={to} onChange={(e) => setTo(e.target.value as ReportStatus)}>{STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{s === r.status ? ' (current)' : ''}</option>)}</Select>}</Field>
             <Field label="Note for the timeline" error={err.note} hint="Say what was checked or decided. Do not promise a visit time unless one is confirmed.">{(p) => <textarea {...p} rows={3} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} autoFocus />}</Field>
             <div className="adm-form__acts"><Btn variant="secondary" type="button" onClick={() => setEditing(false)}>Cancel</Btn><Btn variant="primary" type="submit">Save status</Btn></div>
           </form>
@@ -420,7 +420,7 @@ function NoticeForm({ initial, who, onClose, onSaved }: { initial: Announcement 
     <Panel title={initial ? 'Edit notice' : 'New notice'} onClose={onClose} footer={<><Btn variant="secondary" onClick={onClose}>Cancel</Btn><Btn variant="primary" busy={busy} type="submit" form="notice-form">{initial ? 'Save changes' : 'Publish notice'}</Btn></>}>
       <form id="notice-form" className="adm-form" onSubmit={submit} noValidate>
         {errs.form && <ErrorBox text={errs.form} />}
-        <Field label="Type">{(p) => <select {...p} value={kind} onChange={(e) => setKind(e.target.value as Announcement['kind'])}><option value="interruption">Interruption: supply is cut</option><option value="planned">Planned work</option><option value="info">Information</option></select>}</Field>
+        <Field label="Type">{(p) => <Select {...p} value={kind} onChange={(e) => setKind(e.target.value as Announcement['kind'])}><option value="interruption">Interruption: supply is cut</option><option value="planned">Planned work</option><option value="info">Information</option></Select>}</Field>
         <Field label="Title" error={errs.title}>{(p) => <input {...p} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />}</Field>
         <Field label="Details" error={errs.body} hint="Plain words. Only state a restoration time if one is confirmed.">{(p) => <textarea {...p} rows={4} maxLength={600} value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
         <fieldset className="adm-fieldset">
@@ -537,7 +537,7 @@ function ResidentDetail({ r, who, onClose, onChanged }: { r: Resident; who: stri
       </section>
       <section className="adm-action" aria-label="Manage resident">
         <form className="adm-form" onSubmit={(e) => { e.preventDefault(); if (psgc === r.psgc) return; updateResident(r.id, { areaPsgc: psgc }, who, `Changed barangay to ${brgyName(psgc)}`); done(`Barangay changed to ${brgyName(psgc)}.`) }}>
-          <Field label="Barangay" hint="Notices and schedules in the resident app follow this.">{(f) => <select {...f} value={psgc} onChange={(e) => setPsgc(e.target.value)}>{sorted.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</select>}</Field>
+          <Field label="Barangay" hint="Notices and schedules in the resident app follow this.">{(f) => <Select {...f} value={psgc} onChange={(e) => setPsgc(e.target.value)}>{sorted.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</Select>}</Field>
           <div className="adm-form__acts"><Btn variant="primary" type="submit" disabled={psgc === r.psgc}>Save barangay</Btn></div>
         </form>
         <div className="adm-acts adm-acts--wrap">
@@ -637,10 +637,10 @@ export function Settings({ section, session, rail, onRail, onSession, onSignOut 
           <header><h2>Preferences</h2><p>Saved in this browser. They change how this site looks and lists, not what residents see.</p></header>
           <SettingRow title="Sidebar" desc="Show the navigation as icons only, to give pages more room."><Toggle on={rail} label="Collapse the sidebar" onChange={(v) => { onRail(v); toast('ok', v ? 'Sidebar collapsed.' : 'Sidebar expanded.') }} /></SettingRow>
           <SettingRow title="Rows per page" desc="How many records lists show before paging. Applies the next time you open a list.">
-            <select aria-label="Rows per page" className="adm-select" value={prefs.pageSize} onChange={(e) => setPref({ pageSize: Number(e.target.value) as AdminPrefs['pageSize'] }, 'Rows per page saved.')}><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></select>
+            <Select aria-label="Rows per page" className="adm-select" value={prefs.pageSize} onChange={(e) => setPref({ pageSize: Number(e.target.value) as AdminPrefs['pageSize'] }, 'Rows per page saved.')}><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></Select>
           </SettingRow>
           <SettingRow title="Reports order" desc="How the Reports list is sorted when you open it.">
-            <select aria-label="Reports order" className="adm-select" value={prefs.sort} onChange={(e) => setPref({ sort: e.target.value as AdminPrefs['sort'] }, 'Reports order saved.')}><option value="status">Urgent first</option><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+            <Select aria-label="Reports order" className="adm-select" value={prefs.sort} onChange={(e) => setPref({ sort: e.target.value as AdminPrefs['sort'] }, 'Reports order saved.')}><option value="status">Urgent first</option><option value="new">Newest first</option><option value="old">Oldest first</option></Select>
           </SettingRow>
           <SettingRow title="Appearance" desc="The admin site is always light. It uses the same colours, icons and type as the resident app."><Badge tone="none" icon="sun">Light only</Badge></SettingRow>
         </section>
