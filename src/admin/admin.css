@@ -906,3 +906,13 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
   .adm .adm-filters .adm-filters__clear { grid-column: auto; align-self: end; padding-inline: 20px; }
 }
 @media (max-width: 767px) { .adm .adm-filters .adm-filters__clear { justify-self: stretch; } }
+
+/* desktop sidebar: roomier rows, bigger icons and text */
+@media (min-width: 1100px) {
+  .adm:not(.adm--rail) { grid-template-columns: 300px minmax(0, 1fr); }
+  .adm:not(.adm--rail) .adm-side__brand { padding-block: 8px 22px; } .adm:not(.adm--rail) .adm-side__brand b { font-size: 1.5rem; }
+  .adm:not(.adm--rail) .adm-nav { min-height: 64px; gap: 16px; padding-inline: 26px; font-size: 1.1875rem; }
+  .adm:not(.adm--rail) .adm-nav .adm-tile--sm { width: 44px; height: 44px; border-radius: 13px; }
+  .adm:not(.adm--rail) .adm-nav .adm-tile--sm svg { width: 24px; height: 24px; }
+  .adm:not(.adm--rail) .adm-side__nav { gap: 4px; }
+}
