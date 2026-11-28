@@ -916,3 +916,9 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
   .adm:not(.adm--rail) .adm-nav .adm-tile--sm svg { width: 24px; height: 24px; }
   .adm:not(.adm--rail) .adm-side__nav { gap: 4px; }
 }
+
+/* report drawer header: the status and record-type chips sit on the right of the title, stacked, instead of wrapping below it */
+.adm-detail__head { flex-wrap: nowrap; align-items: flex-start; }
+.adm-detail__head > div:nth-child(2) { min-width: 0; }
+.adm-detail__badges { flex: none; flex-direction: column; align-items: flex-end; flex-wrap: nowrap; gap: 6px; margin-left: auto; }
+.adm-detail__badges .status { white-space: nowrap; }
