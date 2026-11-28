@@ -96,16 +96,17 @@ export function Dashboard({ name }: { name: string }) {
           <section className="adm-card">
             <div className="adm-card__head"><h2><Tile icon="drop" size="sm" />Open reports by problem</h2></div>
             {s.open === 0 ? <p className="adm-muted">No open reports.</p> : (
-              <ul className="adm-rows">
-                {CATEGORIES.filter((c) => ((s.byCategory as Record<Category, number>)[c.id] ?? 0) > 0).map((c) => <li key={c.id}><Link to={`/admin/reports?category=${c.id}&status=open`}>{c.label}</Link><b>{(s.byCategory as Record<Category, number>)[c.id]}</b></li>)}
+              <ul className="adm-brk">
+                {(() => { const rows = CATEGORIES.map((c) => ({ c, n: (s.byCategory as Record<Category, number>)[c.id] ?? 0 })).filter((x) => x.n > 0).sort((x, y) => y.n - x.n); const top = rows[0]?.n ?? 1
+                  return rows.map(({ c, n }) => <li key={c.id}><Link to={`/admin/reports?category=${c.id}&status=open`} className="adm-brk__row"><Tile icon={c.icon} size="sm" /><span className="adm-brk__name">{c.label}</span><b className="adm-brk__n">{n}</b><i className="adm-brk__bar"><i style={{ width: `${(n / top) * 100}%` }} /></i></Link></li>) })()}
               </ul>
             )}
           </section>
           <section className="adm-card">
             <div className="adm-card__head"><h2><Tile icon="pin" size="sm" />Barangays with open reports</h2></div>
             {s.byBarangay.length === 0 ? <p className="adm-muted">No open reports.</p> : (
-              <ul className="adm-rows">
-                {s.byBarangay.slice(0, 6).map((b) => <li key={b.psgc}><Link to={`/admin/reports?barangay=${b.psgc}&status=open`}>{b.name}</Link><b>{b.n}</b></li>)}
+              <ul className="adm-brk">
+                {s.byBarangay.slice(0, 6).map((b, i) => <li key={b.psgc}><Link to={`/admin/reports?barangay=${b.psgc}&status=open`} className="adm-brk__row"><span className="adm-brk__rank">{i + 1}</span><span className="adm-brk__name">{b.name}</span><b className="adm-brk__n">{b.n}</b><i className="adm-brk__bar"><i style={{ width: `${(b.n / s.byBarangay[0].n) * 100}%` }} /></i></Link></li>)}
               </ul>
             )}
           </section>
