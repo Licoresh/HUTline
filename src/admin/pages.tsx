@@ -169,7 +169,7 @@ export function Reports({ detailRef, who }: { detailRef?: string; who: string })
             <Field label="Record type" hint={undefined}>{(p) => <select {...p} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}><option value="all">All records</option><option value="resident">Full reports</option><option value="community">Public records</option></select>}</Field>
             <Field label="Sort by">{(p) => <select {...p} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="status">Urgent first</option><option value="new">Newest first</option><option value="old">Oldest first</option></select>}</Field>
           </div>
-          {filtered && <Btn variant="quiet" onClick={reset} className="adm-filters__clear">Clear all</Btn>}
+          {filtered && <Btn variant="secondary" onClick={reset} className="adm-filters__clear">Clear all</Btn>}
         </div>
       </div>
 
@@ -263,7 +263,7 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
           <form className="adm-form" onSubmit={submit} noValidate>
             <Field label="Move to" error={err.status}>{(p) => <select {...p} value={to} onChange={(e) => setTo(e.target.value as ReportStatus)}>{STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{s === r.status ? ' (current)' : ''}</option>)}</select>}</Field>
             <Field label="Note for the timeline" error={err.note} hint="Say what was checked or decided. Do not promise a visit time unless one is confirmed.">{(p) => <textarea {...p} rows={3} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} autoFocus />}</Field>
-            <div className="adm-form__acts"><Btn variant="quiet" type="button" onClick={() => setEditing(false)}>Cancel</Btn><Btn variant="primary" type="submit">Save status</Btn></div>
+            <div className="adm-form__acts"><Btn variant="secondary" type="button" onClick={() => setEditing(false)}>Cancel</Btn><Btn variant="primary" type="submit">Save status</Btn></div>
           </form>
         )}
       </section>
