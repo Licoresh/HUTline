@@ -605,3 +605,17 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 .adm .adm-areasearch::placeholder { color: var(--c-text-3); }
 .adm .adm-areasearch:focus-visible { outline: none; border-color: var(--c-teal-600); box-shadow: 0 0 0 3px rgb(60 190 255 / 0.3); }
 @media (max-width: 767px) { .adm .adm-areasearch { min-height: 48px; } }
+
+/* dropdowns: one custom look everywhere (chevron, tinted hover, roomy list) */
+.adm select:not([multiple]) {
+  -webkit-appearance: none; appearance: none; cursor: pointer; font-weight: var(--fw-semibold); color: var(--c-ink);
+  padding-right: 44px;
+  background-color: var(--c-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%230a6fa8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 20px;
+  border: 1.5px solid var(--c-line-strong); border-radius: var(--r-m);
+}
+.adm select:not([multiple]):hover { background-color: var(--c-aqua-050); border-color: var(--c-teal-600); }
+.adm select:not([multiple]):focus-visible { outline: none; border-color: var(--c-teal-600); box-shadow: 0 0 0 3px rgb(60 190 255 / 0.3); }
+.adm select option { padding: 10px 14px; font-weight: 500; color: var(--c-ink); background: #fff; }
+.adm select option:checked { background: color-mix(in srgb, var(--c-teal-600) 16%, #fff); color: var(--c-teal-700); font-weight: 700; }
