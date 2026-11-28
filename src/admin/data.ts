@@ -1,4 +1,4 @@
-import { ANNOUNCEMENTS, BARANGAYS, COMMUNITY_REPORTS, FOCUS_PSGC, SEED_REPORTS, brgyName, phaseOf, isClosed } from '../data/sample'
+import { ANNOUNCEMENTS, BARANGAYS, COMMUNITY_REPORTS, FOCUS_PSGC, SCHEDULE_OVERRIDES, SEED_REPORTS, baseSchedule, brgyName, phaseOf, isClosed, type RationRow, type Win } from '../data/sample'
 import type { Announcement, Category, Lang, PublicReport, Report, ReportEvent, ReportStatus } from '../types'
 
 /**
@@ -16,9 +16,12 @@ interface AdminState {
   notices: Announcement[]
   /** Status changes made to reports that are not in the resident's own storage (community reports). */
   overrides: Record<string, { status: ReportStatus; events: ReportEvent[] }>
+  /** Supply windows and truck trips saved from the admin site, by barangay code. */
+  schedules: Record<string, SavedSchedule>
   audit: AuditEntry[]
 }
-const EMPTY: AdminState = { notices: [], overrides: {}, audit: [] }
+export interface SavedSchedule { supply: Record<number, Win[]>; ration: RationRow[]; updatedAt: string; by: string }
+const EMPTY: AdminState = { notices: [], overrides: {}, schedules: {}, audit: [] }
 
 export function loadAdmin(): AdminState {
   try {
@@ -135,7 +138,8 @@ export function deleteNotice(id: string, who: string) {
 /** Removes the notices published or edited here and the status changes made to community reports. Reports saved on this device are never touched. */
 export function resetAdminChanges(who: string) {
   const adm = loadAdmin()
-  saveAdmin(log({ ...EMPTY, audit: adm.audit }, who, 'Reset admin changes', 'Notices and community report status changes'))
+  saveAdmin(log({ ...EMPTY, audit: adm.audit }, who, 'Reset admin changes', 'Notices, schedules and community report status changes'))
+  for (const k of Object.keys(SCHEDULE_OVERRIDES)) delete SCHEDULE_OVERRIDES[k]
 }
 
 /* ---------- dashboard numbers (all from the records above) ---------- */
@@ -242,4 +246,31 @@ export function markSeen(refs: string[]) { try { localStorage.setItem(SEEN_KEY, 
 export function notifications(): { report: AdminReport; unread: boolean }[] {
   const seen = new Set(seenRefs())
   return allReports().filter((r) => !isClosed(r.status)).map((report) => ({ report, unread: !seen.has(report.ref) }))
+}
+
+/* ---------- supply and truck schedules ---------- */
+/** Puts the schedules saved from the admin site in front of the sample ones. Runs once when the app starts, in the resident app and here. */
+export function applyAdminSchedules(): void {
+  for (const [psgc, s] of Object.entries(loadAdmin().schedules)) SCHEDULE_OVERRIDES[psgc] = { supply: s.supply, ration: s.ration }
+}
+export const savedSchedule = (psgc: string): SavedSchedule | undefined => loadAdmin().schedules[psgc]
+/** What the editor starts from: the saved schedule, otherwise the sample one, otherwise an empty week. */
+export function scheduleFor(psgc: string): { supply: Record<number, Win[]>; ration: RationRow[]; edited: boolean; fromSample: boolean } {
+  const s = savedSchedule(psgc)
+  if (s) return { supply: JSON.parse(JSON.stringify(s.supply)), ration: JSON.parse(JSON.stringify(s.ration)), edited: true, fromSample: true }
+  const b = baseSchedule(psgc)
+  return { supply: b.supply ?? Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [] as Win[]])), ration: b.ration ?? [], edited: false, fromSample: !!(b.supply || b.ration) }
+}
+export function saveSchedule(psgc: string, supply: Record<number, Win[]>, ration: RationRow[], who: string) {
+  const adm = loadAdmin()
+  const saved: SavedSchedule = { supply, ration, updatedAt: new Date().toISOString(), by: who }
+  saveAdmin(log({ ...adm, schedules: { ...adm.schedules, [psgc]: saved } }, who, 'Saved schedule', brgyName(psgc)))
+  SCHEDULE_OVERRIDES[psgc] = { supply, ration }
+}
+/** Goes back to the sample schedule for one barangay. */
+export function resetSchedule(psgc: string, who: string) {
+  const adm = loadAdmin()
+  const { [psgc]: _gone, ...rest } = adm.schedules
+  saveAdmin(log({ ...adm, schedules: rest }, who, 'Reset schedule', brgyName(psgc)))
+  delete SCHEDULE_OVERRIDES[psgc]
 }

@@ -4,6 +4,7 @@ import { Tile } from './ui'
 import { HutMark, Icon, type IconName } from '../components/icons'
 import './admin.css'
 import { currentSession, loadPrefs, markSeen, notifications, savePrefs, signIn, signOut, type Session } from './data'
+import { Schedules } from './schedules'
 import { Activity, Dashboard, Link, Notices, Reports, Residents, Settings, nav } from './pages'
 import { Badge, Btn, Field, ToastHost } from './ui'
 
@@ -11,6 +12,7 @@ const NAV: { to: string; label: string; icon: IconName; match: (p: string) => bo
   { to: '/admin', label: 'Dashboard', icon: 'home', match: (p) => p === '' },
   { to: '/admin/reports', label: 'Reports', icon: 'clipboard', match: (p) => p.startsWith('/reports') },
   { to: '/admin/notices', label: 'Notices', icon: 'bell', match: (p) => p.startsWith('/notices') },
+  { to: '/admin/schedules', label: 'Schedules', icon: 'calendar', match: (p) => p.startsWith('/schedules') },
   { to: '/admin/residents', label: 'Residents', icon: 'user', match: (p) => p.startsWith('/residents') },
   { to: '/admin/activity', label: 'Activity', icon: 'list', match: (p) => p.startsWith('/activity') },
   { to: '/admin/settings', label: 'Settings', icon: 'tune', match: (p) => p.startsWith('/settings') },
@@ -79,6 +81,7 @@ function Shell({ session, onSession, onSignOut }: { session: Session; onSession:
     if (rest === '') return <Dashboard name={session.name} />
     if (rest === '/reports' || detailRef) return <Reports key={full.includes('/reports/') ? 'detail' : full} detailRef={detailRef} who={session.name} />
     if (rest === '/notices') return <Notices who={session.name} />
+    if (rest === '/schedules') return <Schedules who={session.name} />
     if (rest === '/residents' || residentId) return <Residents key={residentId ? 'detail' : 'list'} detailId={residentId} who={session.name} />
     if (rest === '/activity') return <Activity />
     if (rest === '/settings' || rest.startsWith('/settings/')) return <Settings section={rest.split('/')[2] ?? 'account'} session={session} rail={rail} onRail={setRailTo} onSession={onSession} onSignOut={onSignOut} />

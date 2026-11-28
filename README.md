@@ -43,8 +43,8 @@ Live camera capture on real devices (the dev browser blocks the camera; recordin
 
 Open `/admin` (the "Open admin" button in the preview bar links to it). Light mode only.
 
-- Pages: Dashboard (counts from the reports and notices), Reports (search, filters, sort, detail, status updates with a timeline note), Notices (publish, edit, end, delete), Activity (what was changed here), Settings (session, CSV export, reset).
+- Pages: Dashboard (counts from the reports and notices), Reports (search, filters, sort, detail, status updates with a timeline note), Notices (publish, edit, end, delete), Schedules (per-barangay supply windows and water-truck trips, copy from another barangay, back to sample), Residents, Activity (what was changed here), Settings (session, CSV export, reset).
 - Layouts: sidebar on desktop, icon rail on tablet, top bar and bottom tabs on phones.
-- Data: there is no server yet. The admin site reads and writes the same browser storage the resident app uses (`hutline.v1` for reports, `hutline.admin.v1` for notices and admin changes). A status change here is what the resident sees on their next load; a notice published here shows in the resident app after a reload.
+- Data: there is no server yet. The admin site reads and writes the same browser storage the resident app uses (`hutline.v1` for reports, `hutline.admin.v1` for notices and admin changes). A status change here is what the resident sees on their next load; a notice or schedule saved here shows in the resident app after a reload. Reports can be closed as not valid, but only after a field check.
 - Access: a prototype. The sign-in screen lets anyone in (the name and password are optional and not checked), because there is no account server yet. Replace it with real server-side admin accounts and roles before launch.
 - The resident app link in the admin opens `/?view=device`, which always shows the phone and tablet preview.

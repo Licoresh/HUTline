@@ -204,7 +204,7 @@ export function phaseOf(a: Announcement, now: number): NoticePhase {
 export const noticesFor = (psgc: string | undefined, list = ANNOUNCEMENTS) => list.filter((a) => a.areas.includes('*') || (psgc && a.areas.includes(psgc)))
 
 /* ---------- Supply and ration schedules (sample) ---------- */
-type Win = [number, number] // minutes from midnight
+export type Win = [number, number] // minutes from midnight
 const GROUP_A: Record<number, Win[]> = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((i) => [i, [[300, 540], [1020, 1260]] as Win[]]))
 const GROUP_B: Record<number, Win[]> = { 0: [[240, 600]], 1: [[240, 600]], 2: [[960, 1320]], 3: [[240, 600]], 4: [[960, 1320]], 5: [[240, 600]], 6: [[960, 1320]] }
 const A_NAMES = ['Poblacion', 'Mahayahay', 'Tambacan', 'Santiago', 'Tubod', 'Santo Rosario', 'San Miguel', 'Saray', 'Bagong Silang', 'San Roque', 'Villa Verde', 'Suarez']
@@ -213,12 +213,26 @@ const groupOf = (psgc?: string) => {
   const n = brgyName(psgc)
   return A_NAMES.includes(n) ? GROUP_A : B_NAMES.includes(n) ? GROUP_B : null
 }
-export const hasSchedule = (psgc?: string) => !!groupOf(psgc)
+/** Schedules saved from the admin site, by barangay. They replace the sample schedule for that barangay. Filled once at start-up. */
+export const SCHEDULE_OVERRIDES: Record<string, { supply?: Record<number, Win[]>; ration?: RationRow[] }> = {}
+const supplyOf = (psgc?: string) => (psgc && SCHEDULE_OVERRIDES[psgc]?.supply) || groupOf(psgc)
+export const hasSchedule = (psgc?: string) => {
+  const s = supplyOf(psgc)
+  return !!s && Object.values(s).some((w) => w.length > 0)
+}
+/** The sample schedule for a barangay as plain data, for the admin editor to start from. */
+export function baseSchedule(psgc?: string): { supply: Record<number, Win[]> | null; ration: RationRow[] | null } {
+  const supply = groupOf(psgc)
+  const n = brgyName(psgc)
+  const ration = n === 'Tibanga' ? TIBANGA_ROTATION : supply === GROUP_B ? GROUP_B_ROTATION : null
+  const copy = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+  return { supply: supply ? copy(supply) : null, ration: ration ? copy(ration) : null }
+}
 
 export function windowsOn(psgc: string | undefined, day: Date): [Date, Date][] {
-  const g = groupOf(psgc)
+  const g = supplyOf(psgc)
   if (!g) return []
-  return g[day.getDay()].map(([a, b]) => {
+  return (g[day.getDay()] ?? []).map(([a, b]) => {
     const s = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, a)
     const e = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, b)
     return [s, e] as [Date, Date]
@@ -244,12 +258,18 @@ export interface RationRow {
   stops?: string[]
   note?: string
 }
-const hm = (m: number) => {
+export const hm = (m: number) => {
   const h = Math.floor(m / 60), mm = m % 60
   return `${h % 12 || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 const slotText = (s: Win[]) => s.map(([a, b]) => `${hm(a)} – ${hm(b)}`).join('  ·  ')
 const row = (days: string, dow: number[], slots: Win[], extra: Partial<RationRow> = {}): RationRow => ({ days, dow, slots, time: slotText(slots), ...extra })
+const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+/** Builds a trip row the way the sample rows are written, from the days, times and details chosen in the admin editor. */
+export function makeRationRow(dow: number[], slots: Win[], extra: Partial<RationRow> = {}): RationRow {
+  const d = [...dow].sort((a, b) => a - b)
+  return row(d.length === 1 ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d[0]] : d.map((x) => DAY_SHORT[x]).join(' · '), d, [...slots].sort((a, b) => a[0] - b[0]), extra)
+}
 
 const TIBANGA_ROTATION: RationRow[] = [
   row('Mon · Thu', [1, 4], [[360, 540], [900, 1020]], { group: 'Puroks 1–3', stops: ['Tibanga Barangay Hall', 'Covered court, Purok 2', 'Tibanga Elementary School gate'] }),
@@ -262,6 +282,8 @@ const GROUP_B_ROTATION: RationRow[] = [
   row('Tue · Thu · Sat', [2, 4, 6], [[960, 1320]]),
 ]
 export function rationFor(psgc?: string): RationRow[] | null {
+  const o = psgc ? SCHEDULE_OVERRIDES[psgc]?.ration : undefined
+  if (o) return o.length ? o : null
   const n = brgyName(psgc)
   return n === 'Tibanga' ? TIBANGA_ROTATION : groupOf(psgc) === GROUP_B ? GROUP_B_ROTATION : null
 }

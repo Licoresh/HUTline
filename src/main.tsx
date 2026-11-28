@@ -8,10 +8,11 @@ import './styles/components.css'
 import './styles/screens.css'
 import './styles/futuristic.css'
 import App from './App'
-import { applyAdminNotices } from './admin/data'
+import { applyAdminNotices, applyAdminSchedules } from './admin/data'
 
 // Notices published from the admin site are merged in before anything is drawn, in the resident app and in the admin site.
 applyAdminNotices()
+applyAdminSchedules()
 
 // /admin (and /admin/...) is the admin website; everything else is the resident app. The admin code loads only when it is needed.
 const Admin = lazy(() => import('./admin/AdminApp'))
