@@ -658,3 +658,12 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 .adm-bell__row > span:not(.adm-tile) { flex: 1; min-width: 0; } .adm-bell__row > .adm-tile { flex: none; flex-grow: 0; width: 36px; }
 .adm-bell__pop { width: min(400px, calc(100vw - 24px)); }
 .adm .adm-bell__row, .adm .adm-bell__row b { color: var(--c-ink); } .adm .adm-bell__row small { color: var(--c-text-2); }
+
+/* tabs on wide screens: square cells in one joined bar, rounded only at the outer ends */
+@media (min-width: 1100px) {
+  .adm .adm-tabs { gap: 1px; padding: 1px; background: var(--c-line-strong); border-radius: var(--r-m); overflow: hidden; box-shadow: none; backdrop-filter: none; }
+  .adm .adm-tabs button { background: var(--c-surface); border-radius: 0; min-height: 44px; padding: 0 var(--s-5); }
+  .adm .adm-tabs button::before, .adm .adm-tabs button::after { display: none !important; }
+  .adm .adm-tabs button:hover { background: var(--c-aqua-050); }
+  .adm .adm-tabs button[aria-pressed='true'], .adm .adm-tabs button[aria-pressed='true']:hover { background: color-mix(in srgb, var(--c-teal-600) 14%, var(--c-surface)); color: var(--c-teal-700); box-shadow: inset 0 -3px 0 var(--c-teal-600); }
+}
