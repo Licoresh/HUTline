@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '../components/icons'
+import { WaterFx } from '../components/water'
 import { BARANGAYS, CATEGORIES, STATUS_LABEL, STATUS_ORDER, INVALID_REASONS, brgyName, catLabel, isClosed, phaseOf, type NoticePhase } from '../data/sample'
 import { evidenceStore } from '../lib/video'
 import type { Announcement, Category, ReportStatus } from '../types'
@@ -44,8 +45,7 @@ export function Dashboard({ name }: { name: string }) {
   return (
     <>
       <section className="pulse pulse--info adm-hero" aria-label="Summary">
-        <i className="adm-hero__drop" aria-hidden="true" />
-        <i className="adm-hero__wave" aria-hidden="true" />
+        <WaterFx />
         <p className="pulse__area">Iligan City · all barangays</p>
         <h1 className="pulse__status">{`${greeting()}, ${name.split(' ')[0]}`}</h1>
         <p className="pulse__detail">{s.open === 0 ? 'Every report is resolved.' : `${s.open} ${s.open === 1 ? 'report is' : 'reports are'} open${s.awaiting ? `, ${s.awaiting} waiting for a first review` : ''}.`} {s.activeNotices} {s.activeNotices === 1 ? 'notice is' : 'notices are'} active for residents.</p>

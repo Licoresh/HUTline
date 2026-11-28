@@ -49,7 +49,7 @@ export function WaterPulse({ psgc, now, compact, lang: _lang }: { psgc?: string;
  * Drops, impact cavities, crown rims and rebound jets share one water silhouette.
  * Short impact profiles resolve the splash; springs carry the smaller waves away.
  */
-function WaterFx() {
+export function WaterFx() {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const cv = ref.current
