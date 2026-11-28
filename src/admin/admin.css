@@ -691,3 +691,10 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 
 /* seven tabs: all in one row when there is room, otherwise four over three that fill the width */
 @media (min-width: 640px) and (max-width: 1099px) { .adm .adm-tabs:has(> :nth-child(7)) { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; } .adm .adm-tabs:has(> :nth-child(7)) > * { grid-column: auto !important; } }
+
+/* table icon actions: a clear divider between each button */
+.adm .adm-acts { display: inline-flex; gap: 0; background: var(--c-surface); border: 1.5px solid var(--c-line-strong); border-radius: var(--r-m); overflow: hidden; }
+.adm .adm-acts > * + * { border-left: 1.5px solid var(--c-line-strong) !important; }
+.adm .adm-acts .adm-iconbtn { width: 40px; height: 36px; min-height: 36px; }
+.adm .adm-rcard__acts .adm-acts { display: flex; background: none; border: 0; gap: 8px; overflow: visible; }
+.adm .adm-rcard__acts .adm-acts > * + * { border-left: 0 !important; }
