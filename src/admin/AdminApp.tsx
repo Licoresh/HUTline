@@ -1,26 +1,32 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Tile } from './ui'
 import { HutMark, Icon, type IconName } from '../components/icons'
 import './admin.css'
-import { currentSession, signIn, signOut, type Session } from './data'
-import { Activity, Dashboard, Link, Notices, Reports, Settings } from './pages'
+import { currentSession, loadPrefs, savePrefs, signIn, signOut, type Session } from './data'
+import { Activity, Dashboard, Link, Notices, Reports, Residents, Settings, nav } from './pages'
 import { Btn, Field, ToastHost } from './ui'
 
 const NAV: { to: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
   { to: '/admin', label: 'Dashboard', icon: 'home', match: (p) => p === '' },
   { to: '/admin/reports', label: 'Reports', icon: 'clipboard', match: (p) => p.startsWith('/reports') },
   { to: '/admin/notices', label: 'Notices', icon: 'bell', match: (p) => p.startsWith('/notices') },
+  { to: '/admin/residents', label: 'Residents', icon: 'user', match: (p) => p.startsWith('/residents') },
   { to: '/admin/activity', label: 'Activity', icon: 'list', match: (p) => p.startsWith('/activity') },
   { to: '/admin/settings', label: 'Settings', icon: 'tune', match: (p) => p.startsWith('/settings') },
 ]
 
 function usePath(): string {
-  const [p, setP] = useState(location.pathname)
-  useEffect(() => { const f = () => setP(location.pathname); window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f) }, [])
+  const [p, setP] = useState(location.pathname + location.search)
+  useEffect(() => { const f = () => setP(location.pathname + location.search); window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f) }, [])
   return p
 }
 
 export default function AdminApp() {
-  const [session, setSession] = useState<Session | null>(currentSession)
+  // The resident app's Open admin button links with ?login=1: that always starts at the sign-in screen, even if this tab signed in before.
+  const [session, setSession] = useState<Session | null>(() => {
+    if (new URLSearchParams(location.search).get('login') === '1') { try { sessionStorage.removeItem('hutline.admin.session') } catch { /* ignore */ } history.replaceState({}, '', location.pathname) }
+    return currentSession()
+  })
   // The admin site is light mode only, whatever the resident app is set to.
   useEffect(() => {
     const root = document.documentElement
@@ -30,7 +36,7 @@ export default function AdminApp() {
     return () => { if (prev) root.dataset.theme = prev }
   }, [])
   if (!session) return <Gate onIn={setSession} />
-  return <ToastHost><Shell session={session} onSignOut={() => { signOut(session.name); setSession(null); history.replaceState({}, '', '/admin') }} /></ToastHost>
+  return <ToastHost><Shell session={session} onSession={setSession} onSignOut={() => { signOut(session.name); setSession(null); history.replaceState({}, '', '/admin') }} /></ToastHost>
 }
 
 function Gate({ onIn }: { onIn: (s: Session) => void }) {
@@ -54,7 +60,6 @@ function Gate({ onIn }: { onIn: (s: Session) => void }) {
       <form className="adm-gate__card" onSubmit={submit} noValidate>
         <div className="adm-gate__brand"><HutMark size={40} /><div><b>HUTline</b><span>Admin</span></div></div>
         <h1>Sign in to the admin site</h1>
-        <p className="adm-muted">For HUTline service staff. Residents use the resident app.</p>
         <Field label="Your name" error={err.name}>{(p) => <input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label="Admin access code" error={err.code}>{(p) => <input {...p} type="password" autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} />}</Field>
         <Btn variant="primary" type="submit" busy={busy}>Sign in</Btn>
@@ -64,38 +69,54 @@ function Gate({ onIn }: { onIn: (s: Session) => void }) {
   )
 }
 
-function Shell({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
-  const path = usePath()
+function Shell({ session, onSession, onSignOut }: { session: Session; onSession: (s: Session) => void; onSignOut: () => void }) {
+  const [rail, setRail] = useState(() => loadPrefs().rail)
+  const setRailTo = (v: boolean) => { setRail(v); savePrefs({ rail: v }) }
+  const toggleRail = () => setRailTo(!rail)
+  // "/" jumps to the search box, like most work tools
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { const t = e.target as HTMLElement; if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !t.isContentEditable) { e.preventDefault(); document.querySelector<HTMLInputElement>('.adm-top__search input')?.focus() } }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [])
+  const full = usePath()
+  const path = full.split('?')[0]
   const rest = path.replace(/^\/admin/, '').replace(/\/+$/, '')
   const detailRef = rest.startsWith('/reports/') ? decodeURIComponent(rest.slice('/reports/'.length)) : undefined
+  const residentId = rest.startsWith('/residents/') ? decodeURIComponent(rest.slice('/residents/'.length)) : undefined
   const page = (() => {
-    if (rest === '') return <Dashboard />
-    if (rest === '/reports' || detailRef) return <Reports detailRef={detailRef} who={session.name} />
+    if (rest === '') return <Dashboard name={session.name} />
+    if (rest === '/reports' || detailRef) return <Reports key={full.includes('/reports/') ? 'detail' : full} detailRef={detailRef} who={session.name} />
     if (rest === '/notices') return <Notices who={session.name} />
+    if (rest === '/residents' || residentId) return <Residents key={residentId ? 'detail' : 'list'} detailId={residentId} who={session.name} />
     if (rest === '/activity') return <Activity />
-    if (rest === '/settings') return <Settings session={session} onSignOut={onSignOut} />
+    if (rest === '/settings' || rest.startsWith('/settings/')) return <Settings section={rest.split('/')[2] ?? 'account'} session={session} rail={rail} onRail={setRailTo} onSession={onSession} onSignOut={onSignOut} />
     return <NotFound />
   })()
   const current = NAV.find((n) => n.match(rest))
   useEffect(() => { document.title = `${current?.label ?? 'Admin'} · HUTline Admin`; window.scrollTo(0, 0) }, [current?.label, detailRef])
 
   return (
-    <div className="adm">
+    <div className={`adm${rail ? ' adm--rail' : ''}`}>
       <aside className="adm-side" aria-label="Admin navigation">
-        <div className="adm-side__brand"><HutMark size={32} /><div><b>HUTline</b><span>Admin</span></div></div>
+        <div className="adm-side__brand">
+          <HutMark size={32} /><div><b>HUTline</b><span>Admin</span></div>
+          <button className="adm-menu" onClick={toggleRail} aria-expanded={!rail} aria-label={rail ? 'Expand the sidebar' : 'Collapse the sidebar'} title={rail ? 'Expand the sidebar' : 'Collapse the sidebar'}><Icon name="list" size={22} /></button>
+        </div>
         <nav className="adm-side__nav">
-          {NAV.map((n) => <Link key={n.to} to={n.to} className="adm-nav" aria-current={n === current ? 'page' : undefined}><Icon name={n.icon} size={20} /><span>{n.label}</span></Link>)}
+          {NAV.map((n) => <Link key={n.to} to={n.to} className="adm-nav" aria-current={n === current ? 'page' : undefined}><Tile icon={n.icon} size="sm" /><span>{n.label}</span></Link>)}
         </nav>
         <div className="adm-side__foot">
-          <a className="adm-nav" href="/?view=device"><Icon name="globe" size={20} /><span>Resident app</span></a>
+          <a className="adm-nav" href="/?view=device"><Tile icon="globe" size="sm" /><span>Resident app</span></a>
         </div>
       </aside>
       <div className="adm-main">
         <header className="adm-top">
           <div className="adm-top__brand"><HutMark size={28} /><b>HUTline Admin</b></div>
           <span className="adm-top__where">HUTline Admin</span>
+          <TopSearch />
           <div className="adm-top__user">
-            <span className="adm-top__name"><Icon name="user" size={18} />{session.name}</span>
+            <span className="adm-top__name"><Tile icon="user" size="sm" />{session.name}</span>
             <Btn variant="quiet" icon="logout" onClick={onSignOut}><span className="adm-hide-sm">Sign out</span></Btn>
           </div>
         </header>
@@ -110,4 +131,14 @@ function Shell({ session, onSignOut }: { session: Session; onSignOut: () => void
 
 function NotFound() {
   return <div className="adm-empty"><span><Icon name="alert" size={26} /></span><h3>This page does not exist</h3><p>Use the navigation to go to a page that does.</p><Link to="/admin" className="adm-btn adm-btn--primary">Go to the dashboard</Link></div>
+}
+
+/** Find a report from any page: type a reference or a word and the Reports page opens filtered. */
+function TopSearch() {
+  const [v, setV] = useState('')
+  return (
+    <form className="adm-top__search" role="search" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { nav(`/admin/reports?q=${encodeURIComponent(v.trim())}`); setV('') } }}>
+      <input type="search" value={v} onChange={(e) => setV(e.target.value)} placeholder="Find a report, for example HUT-4K7Q2M" aria-label="Find a report" />
+    </form>
+  )
 }

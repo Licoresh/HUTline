@@ -1,5 +1,5 @@
-import { ANNOUNCEMENTS, BARANGAYS, COMMUNITY_REPORTS, SEED_REPORTS, brgyName, phaseOf } from '../data/sample'
-import type { Announcement, Category, PublicReport, Report, ReportEvent, ReportStatus } from '../types'
+import { ANNOUNCEMENTS, BARANGAYS, COMMUNITY_REPORTS, FOCUS_PSGC, SEED_REPORTS, brgyName, phaseOf } from '../data/sample'
+import type { Announcement, Category, Lang, PublicReport, Report, ReportEvent, ReportStatus } from '../types'
 
 /**
  * Data layer of the admin site. HUTline has no server yet: the resident app keeps its reports in this browser (localStorage key
@@ -166,5 +166,72 @@ export function reportsCsv(list: AdminReport[]): string {
   const q = (v: string) => `"${v.replace(/"/g, '""')}"`
   const rows = [['Reference', 'Origin', 'Problem', 'Status', 'Barangay', 'Purok', 'Submitted', 'Description'].map(q).join(',')]
   for (const r of list) rows.push([r.ref, r.origin, r.category, r.status, r.barangay, r.sitio ?? '', r.submittedAt, r.full?.description ?? ''].map((v) => q(String(v))).join(','))
+  return rows.join('\n')
+}
+
+/* ---------- residents ---------- */
+/**
+ * HUTline has one resident account today: the profile the resident app signs in with (the same name and e-mail the Profile screen shows).
+ * Its settings live in the resident app's own storage, so everything below is read from and written to that storage.
+ */
+export const RESIDENT_ACCOUNT = { id: 'alex-santos', name: 'Alex Santos', email: 'alex.santos@hutline.test' }
+export interface Resident {
+  id: string
+  name: string
+  email: string
+  signedIn: boolean
+  psgc: string
+  barangay: string
+  lang: Lang
+  notices: boolean
+  reportUpdates: boolean
+  reports: Report[]
+}
+function residentState(): Record<string, unknown> {
+  try { const raw = localStorage.getItem(RESIDENT_KEY); return raw ? (JSON.parse(raw) as Record<string, unknown>) : {} } catch { return {} }
+}
+export function residents(): Resident[] {
+  const s = residentState() as { user?: string; areaPsgc?: string; lang?: Lang; prefs?: { notices?: boolean; reports?: boolean }; reports?: Report[] }
+  const psgc = s.areaPsgc ?? FOCUS_PSGC
+  return [{
+    ...RESIDENT_ACCOUNT, signedIn: s.user === 'resident', psgc, barangay: brgyName(psgc), lang: s.lang ?? 'en',
+    notices: s.prefs?.notices ?? true, reportUpdates: s.prefs?.reports ?? true, reports: (s.reports ?? SEED_REPORTS).slice().sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)),
+  }]
+}
+/** Changes a resident's settings in the resident app's storage. The resident sees the change the next time the app loads. */
+export function updateResident(id: string, patch: { user?: 'guest' | 'resident'; areaPsgc?: string; lang?: Lang; prefs?: { notices: boolean; reports: boolean } }, who: string, action: string) {
+  const s = residentState()
+  localStorage.setItem(RESIDENT_KEY, JSON.stringify({ ...s, ...patch }))
+  saveAdmin(log(loadAdmin(), who, action, `${RESIDENT_ACCOUNT.name} (${id})`))
+}
+
+/* ---------- admin preferences (kept in this browser) ---------- */
+export interface AdminPrefs { pageSize: 10 | 25 | 50; sort: 'status' | 'new' | 'old'; rail: boolean }
+const PREFS_KEY = 'hutline.admin.prefs'
+const DEFAULT_PREFS: AdminPrefs = { pageSize: 10, sort: 'status', rail: false }
+export function loadPrefs(): AdminPrefs {
+  try { return { ...DEFAULT_PREFS, ...(JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<AdminPrefs>) } } catch { return { ...DEFAULT_PREFS } }
+}
+export function savePrefs(p: Partial<AdminPrefs>): AdminPrefs {
+  const next = { ...loadPrefs(), ...p }
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)) } catch { /* private mode: applies for this visit only */ }
+  return next
+}
+export function renameSession(name: string): Session | null {
+  const s = currentSession()
+  if (!s) return null
+  const next = { ...s, name: name.trim() }
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(next)) } catch { /* ignore */ }
+  saveAdmin(log(loadAdmin(), next.name, 'Changed display name', s.name))
+  return next
+}
+export function clearActivity(who: string) {
+  const adm = loadAdmin()
+  saveAdmin({ ...adm, audit: [{ id: Math.random().toString(36).slice(2, 10), at: new Date().toISOString(), who, action: 'Cleared the activity list', target: `${adm.audit.length} entries` }] })
+}
+export function noticesCsv(list: Announcement[]): string {
+  const q = (v: string) => `"${v.replace(/"/g, '""')}"`
+  const rows = [['Id', 'Type', 'Title', 'Areas', 'Starts', 'Ends', 'Restoration time', 'Published', 'Updated'].map(q).join(',')]
+  for (const n of list) rows.push([n.id, n.kind, n.title.en, n.areas.includes('*') ? 'Whole city' : n.areas.map(brgyName).join('; '), n.startsAt, n.endsAt ?? '', n.restoreBy ?? '', n.publishedAt, n.updatedAt].map((v) => q(String(v))).join(','))
   return rows.join('\n')
 }

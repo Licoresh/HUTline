@@ -3,8 +3,9 @@ import { Icon } from '../components/icons'
 import { BARANGAYS, CATEGORIES, STATUS_LABEL, STATUS_ORDER, brgyName, catLabel, phaseOf, type NoticePhase } from '../data/sample'
 import { evidenceStore } from '../lib/video'
 import type { Announcement, Category, ReportStatus } from '../types'
-import { allNotices, allReports, BUILT_IN_IDS, deleteNotice, endNotice, loadAdmin, newNoticeId, reportsCsv, resetAdminChanges, saveNotice, setReportStatus, summary, type AdminReport, type Session } from './data'
-import { Badge, Btn, Confirm, Empty, ErrorBox, Field, PageHead, Pager, Panel, useToast } from './ui'
+import { allNotices, allReports, BUILT_IN_IDS, clearActivity, loadPrefs, noticesCsv, renameSession, savePrefs, type AdminPrefs, residents, updateResident, type Resident, deleteNotice, endNotice, loadAdmin, newNoticeId, reportsCsv, resetAdminChanges, saveNotice, setReportStatus, summary, type AdminReport, type Session } from './data'
+import { Badge, Btn, Confirm, Empty, ErrorBox, Field, IconBtn, PageHead, Pager, Panel, SettingRow, Tile, Toggle, useToast } from './ui'
+import type { IconName } from '../components/icons'
 
 export const nav = (to: string) => { history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')) }
 export const Link = ({ to, children, className }: { to: string; children: React.ReactNode; className?: string }) => <a href={to} className={className} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); nav(to) }}>{children}</a>
@@ -12,146 +13,178 @@ export const Link = ({ to, children, className }: { to: string; children: React.
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { dateStyle: 'medium' })
 const STATUS_TONE: Record<ReportStatus, 'info' | 'warn' | 'ok' | 'none'> = { received: 'none', review: 'info', field: 'warn', resolved: 'ok' }
-const StatusBadge = ({ s }: { s: ReportStatus }) => <Badge tone={STATUS_TONE[s]}>{STATUS_LABEL[s]}</Badge>
+const STATUS_ICON: Record<ReportStatus, IconName> = { received: 'clock', review: 'eye', field: 'wrench', resolved: 'checkCircle' }
+const StatusBadge = ({ s }: { s: ReportStatus }) => <Badge tone={STATUS_TONE[s]} icon={STATUS_ICON[s]}>{STATUS_LABEL[s]}</Badge>
+const catIcon = (c: Category): IconName => CATEGORIES.find((x) => x.id === c)?.icon ?? 'clipboard'
+const KIND_ICON = { interruption: 'alert', planned: 'wrench', info: 'info' } as const
+const short = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 const PHASE_TONE: Record<NoticePhase, 'bad' | 'info' | 'none'> = { active: 'bad', upcoming: 'info', ended: 'none' }
+const PHASE_ICON: Record<NoticePhase, IconName> = { active: 'alert', upcoming: 'clock', ended: 'check' }
 const PHASE_LABEL: Record<NoticePhase, string> = { active: 'Active', upcoming: 'Upcoming', ended: 'Ended' }
 const KIND_LABEL = { interruption: 'Interruption', planned: 'Planned work', info: 'Information' } as const
 
 /* ================= Dashboard ================= */
-export function Dashboard() {
+const ago = (iso: string) => { const d = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5); return d < 1 ? 'today' : d === 1 ? '1 day' : `${d} days` }
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }
+const NEXT: Partial<Record<ReportStatus, ReportStatus>> = { received: 'review', review: 'field', field: 'resolved' }
+const NEXT_VERB: Record<ReportStatus, string> = { received: 'Start review', review: 'Request field check', field: 'Mark resolved', resolved: 'Reopen' }
+
+export function Dashboard({ name }: { name: string }) {
   const s = useMemo(() => summary(), [])
+  const queue = useMemo(() => allReports().filter((r) => r.status !== 'resolved').sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.submittedAt.localeCompare(b.submittedAt)).slice(0, 6), [])
   const cards = [
-    { k: 'Open reports', v: s.open, note: `of ${s.total} received`, to: '/admin/reports?status=open' },
-    { k: 'Awaiting first review', v: s.awaiting, note: 'status: Received', to: '/admin/reports?status=received' },
-    { k: 'In field check', v: s.field, note: 'status: Field check', to: '/admin/reports?status=field' },
-    { k: 'Resolved', v: s.resolved, note: 'closed reports', to: '/admin/reports?status=resolved' },
-    { k: 'Active notices', v: s.activeNotices, note: `${s.upcomingNotices} upcoming`, to: '/admin/notices' },
+    { k: 'Open reports', v: s.open, note: `of ${s.total} in total`, to: '/admin/reports?status=open', icon: 'clipboard' as const },
+    { k: 'Awaiting first review', v: s.awaiting, note: s.awaiting ? 'Nobody has looked at these yet' : 'All reports have been looked at', to: '/admin/reports?status=received', icon: 'clock' as const, hot: s.awaiting > 0 },
+    { k: 'In field check', v: s.field, note: 'A crew visit was requested', to: '/admin/reports?status=field', icon: 'wrench' as const },
+    { k: 'Active notices', v: s.activeNotices, note: `${s.upcomingNotices} upcoming`, to: '/admin/notices', icon: 'bell' as const },
   ]
   const total = Math.max(1, s.total)
   return (
     <>
-      <PageHead title="Dashboard" sub="What needs attention across Iligan City's barangays right now." />
+      <section className="pulse pulse--info adm-hero" aria-label="Summary">
+        <p className="pulse__area">Iligan City · all barangays</p>
+        <h1 className="pulse__status">{`${greeting()}, ${name.split(' ')[0]}`}</h1>
+        <p className="pulse__detail">{s.open === 0 ? 'Every report is resolved.' : `${s.open} ${s.open === 1 ? 'report is' : 'reports are'} open${s.awaiting ? `, ${s.awaiting} waiting for a first review` : ''}.`} {s.activeNotices} {s.activeNotices === 1 ? 'notice is' : 'notices are'} active for residents.</p>
+        <div className="adm-hero__chips">
+          {s.awaiting > 0 && <Badge tone="warn" icon="clock">{s.awaiting} to review</Badge>}
+          <Badge tone="info" icon="clipboard">{s.open} open</Badge>
+          <Badge tone="ok" icon="checkCircle">{s.resolved} resolved</Badge>
+        </div>
+      </section>
       <div className="adm-stats">
         {cards.map((c) => (
-          <Link key={c.k} to={c.to} className="adm-stat"><span className="adm-stat__k">{c.k}</span><b>{c.v}</b><span className="adm-stat__n">{c.note}</span></Link>
+          <Link key={c.k} to={c.to} className={`adm-stat${c.hot ? ' adm-stat--hot' : ''}`}><span className="adm-stat__top"><Tile icon={c.icon} size="sm" />{c.k}</span><b>{c.v}</b><span className="adm-stat__n">{c.note}</span></Link>
         ))}
       </div>
-      <div className="adm-grid">
-        <section className="adm-card">
-          <h2>Reports by status</h2>
-          {s.total === 0 ? <Empty icon="clipboard" title="No reports yet" body="Reports submitted by residents appear here." /> : (
-            <>
-              <div className="adm-bar" role="img" aria-label={STATUS_ORDER.map((x) => `${STATUS_LABEL[x]} ${s.byStatus[x] ?? 0}`).join(', ')}>
-                {STATUS_ORDER.map((x) => (s.byStatus[x] ?? 0) > 0 && <i key={x} className={`adm-bar__seg adm-bar__seg--${x}`} style={{ width: `${((s.byStatus[x] ?? 0) / total) * 100}%` }} />)}
-              </div>
-              <ul className="adm-legend">
-                {STATUS_ORDER.map((x) => <li key={x}><i className={`adm-bar__seg adm-bar__seg--${x}`} />{STATUS_LABEL[x]}<b>{s.byStatus[x] ?? 0}</b></li>)}
-              </ul>
-            </>
-          )}
-        </section>
-        <section className="adm-card">
-          <h2>Open reports by problem</h2>
-          {s.open === 0 ? <Empty icon="checkCircle" title="Nothing open" body="Every report is resolved." /> : (
-            <ul className="adm-rows">
-              {CATEGORIES.map((c) => <li key={c.id}><span>{c.label}</span><b>{(s.byCategory as Record<Category, number>)[c.id] ?? 0}</b></li>)}
-            </ul>
-          )}
-        </section>
-        <section className="adm-card">
-          <h2>Barangays with open reports</h2>
-          {s.byBarangay.length === 0 ? <Empty icon="pin" title="No open reports" body="No barangay has an open report." /> : (
-            <ul className="adm-rows">
-              {s.byBarangay.slice(0, 6).map((b) => <li key={b.psgc}><Link to={`/admin/reports?barangay=${b.psgc}&status=open`}>{b.name}</Link><b>{b.n}</b></li>)}
-            </ul>
-          )}
-        </section>
-        <section className="adm-card adm-card--wide">
-          <h2>Longest open</h2>
-          {s.oldestOpen.length === 0 ? <Empty icon="checkCircle" title="Nothing waiting" body="There are no open reports." /> : (
+      <div className="adm-dash">
+        <section className="adm-card adm-dash__main">
+          <div className="adm-card__head"><h2><Tile icon="hourglass" size="sm" />Needs attention</h2><Link to="/admin/reports?status=open" className="adm-more">All open reports<Icon name="right" size={16} /></Link></div>
+          {queue.length === 0 ? <Empty icon="checkCircle" title="Nothing waiting" body="Every report has been resolved." /> : (
             <ul className="adm-list">
-              {s.oldestOpen.map((r) => (
+              {queue.map((r) => (
                 <li key={r.ref}>
                   <Link to={`/admin/reports/${r.ref}`} className="adm-list__row">
-                    <span><b>{r.ref}</b> · {catLabel(r.category)}</span>
-                    <span className="adm-muted">{r.barangay} · since {day(r.submittedAt)}</span>
+                    <Tile icon={catIcon(r.category)} />
+                    <span className="adm-list__main"><b>{catLabel(r.category)}</b><span className="adm-muted">{r.ref} · {r.barangay}{r.sitio ? ` · ${r.sitio}` : ''}</span></span>
+                    <span className="adm-muted adm-list__age">Waiting {ago(r.submittedAt)}</span>
                     <StatusBadge s={r.status} />
+                    <Icon name="right" size={18} />
                   </Link>
                 </li>
               ))}
             </ul>
           )}
         </section>
+        <div className="adm-dash__side">
+          <section className="adm-card">
+            <div className="adm-card__head"><h2><Tile icon="layers" size="sm" />Reports by status</h2></div>
+            {s.total === 0 ? <Empty icon="clipboard" title="No reports yet" body="Reports submitted by residents appear here." /> : (
+              <>
+                <div className="adm-bar" role="img" aria-label={STATUS_ORDER.map((x) => `${STATUS_LABEL[x]} ${s.byStatus[x] ?? 0}`).join(', ')}>
+                  {STATUS_ORDER.map((x) => (s.byStatus[x] ?? 0) > 0 && <i key={x} className={`adm-bar__seg adm-bar__seg--${x}`} style={{ width: `${((s.byStatus[x] ?? 0) / total) * 100}%` }} />)}
+                </div>
+                <ul className="adm-legend">
+                  {STATUS_ORDER.map((x) => <li key={x}><i className={`adm-bar__seg adm-bar__seg--${x}`} />{STATUS_LABEL[x]}<b>{s.byStatus[x] ?? 0}</b></li>)}
+                </ul>
+              </>
+            )}
+          </section>
+          <section className="adm-card">
+            <div className="adm-card__head"><h2><Tile icon="drop" size="sm" />Open reports by problem</h2></div>
+            {s.open === 0 ? <p className="adm-muted">No open reports.</p> : (
+              <ul className="adm-rows">
+                {CATEGORIES.filter((c) => ((s.byCategory as Record<Category, number>)[c.id] ?? 0) > 0).map((c) => <li key={c.id}><Link to={`/admin/reports?category=${c.id}&status=open`}>{c.label}</Link><b>{(s.byCategory as Record<Category, number>)[c.id]}</b></li>)}
+              </ul>
+            )}
+          </section>
+          <section className="adm-card">
+            <div className="adm-card__head"><h2><Tile icon="pin" size="sm" />Barangays with open reports</h2></div>
+            {s.byBarangay.length === 0 ? <p className="adm-muted">No open reports.</p> : (
+              <ul className="adm-rows">
+                {s.byBarangay.slice(0, 6).map((b) => <li key={b.psgc}><Link to={`/admin/reports?barangay=${b.psgc}&status=open`}>{b.name}</Link><b>{b.n}</b></li>)}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
     </>
   )
 }
 
 /* ================= Reports ================= */
-const PER = 10
+const PER = loadPrefs().pageSize
+const TYPE_LABEL = { resident: 'Full report', community: 'Public record' } as const
 export function Reports({ detailRef, who }: { detailRef?: string; who: string }) {
   const q0 = new URLSearchParams(location.search)
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(q0.get('q') ?? '')
   const [status, setStatus] = useState(q0.get('status') ?? 'all')
   const [cat, setCat] = useState(q0.get('category') ?? 'all')
   const [brgy, setBrgy] = useState(q0.get('barangay') ?? 'all')
-  const [origin, setOrigin] = useState('all')
-  const [sort, setSort] = useState<'new' | 'old' | 'status'>('new')
+  const [type, setType] = useState('all')
+  const [sort, setSort] = useState<'new' | 'old' | 'status'>(loadPrefs().sort)
   const [page, setPage] = useState(1)
   const [version, setVersion] = useState(0)
   const [fOpen, setFOpen] = useState(false)
   const [err, setErr] = useState<string>()
   const list = useMemo(() => { try { setErr(undefined); return allReports() } catch (e) { setErr(String(e)); return [] } }, [version])
-  const rows = useMemo(() => {
+  const base = useMemo(() => {
     const n = q.trim().toLowerCase()
     return list
-      .filter((r) => (status === 'all' ? true : status === 'open' ? r.status !== 'resolved' : r.status === status))
-      .filter((r) => (cat === 'all' ? true : r.category === cat) && (brgy === 'all' ? true : r.psgc === brgy) && (origin === 'all' ? true : r.origin === origin))
+      .filter((r) => (cat === 'all' ? true : r.category === cat) && (brgy === 'all' ? true : r.psgc === brgy) && (type === 'all' ? true : r.origin === type))
       .filter((r) => !n || `${r.ref} ${r.barangay} ${r.sitio ?? ''} ${catLabel(r.category)} ${r.full?.description ?? ''}`.toLowerCase().includes(n))
-      .sort((a, b) => (sort === 'new' ? b.submittedAt.localeCompare(a.submittedAt) : sort === 'old' ? a.submittedAt.localeCompare(b.submittedAt) : STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || b.submittedAt.localeCompare(a.submittedAt)))
-  }, [list, q, status, cat, brgy, origin, sort])
+  }, [list, q, cat, brgy, type])
+  const count = (f: (r: AdminReport) => boolean) => base.filter(f).length
+  const tabs: { id: string; label: string; n: number }[] = [
+    { id: 'all', label: 'All', n: base.length }, { id: 'open', label: 'Open', n: count((r) => r.status !== 'resolved') },
+    ...STATUS_ORDER.map((s) => ({ id: s, label: STATUS_LABEL[s], n: count((r) => r.status === s) })),
+  ]
+  const rows = useMemo(() => base
+    .filter((r) => (status === 'all' ? true : status === 'open' ? r.status !== 'resolved' : r.status === status))
+    .sort((a, b) => (sort === 'new' ? b.submittedAt.localeCompare(a.submittedAt) : sort === 'old' ? a.submittedAt.localeCompare(b.submittedAt) : STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.submittedAt.localeCompare(b.submittedAt))), [base, status, sort])
   const pages = Math.max(1, Math.ceil(rows.length / PER))
   const at = Math.min(page, pages)
   const view = rows.slice((at - 1) * PER, at * PER)
-  const filtered = q || status !== 'all' || cat !== 'all' || brgy !== 'all' || origin !== 'all'
-  const reset = () => { setQ(''); setStatus('all'); setCat('all'); setBrgy('all'); setOrigin('all'); setPage(1) }
+  const filtered = !!q || status !== 'all' || cat !== 'all' || brgy !== 'all' || type !== 'all'
+  const reset = () => { setQ(''); setStatus('all'); setCat('all'); setBrgy('all'); setType('all'); setPage(1) }
   const detail = detailRef ? list.find((r) => r.ref === detailRef) : undefined
-  const open = (r: AdminReport) => nav(`/admin/reports/${r.ref}`)
   const withBrgy = useMemo(() => BARANGAYS.filter((b) => list.some((r) => r.psgc === b.psgc)).sort((a, b) => a.name.localeCompare(b.name)), [list])
+  const extra = [cat, brgy, type].filter((x) => x !== 'all').length
 
   return (
     <>
-      <PageHead title="Reports" sub="Problems residents reported. Open one to read it, check the timeline and update its status." />
+      <PageHead icon="clipboard" title="Reports" sub="Problems residents reported, most urgent first. Open one to read it and move it to the next step." />
       {err && <ErrorBox text={err} retry={() => setVersion((v) => v + 1)} />}
-      <div className="adm-filters" role="search">
-        <Field label="Search">{(p) => <input {...p} type="search" value={q} placeholder="Reference, barangay or words" onChange={(e) => { setQ(e.target.value); setPage(1) }} />}</Field>
-        <Btn variant="secondary" icon="tune" className="adm-filters__toggle" aria-expanded={fOpen} onClick={() => setFOpen((o) => !o)}>{fOpen ? 'Hide filters' : `Filters${[status, cat, brgy, origin].filter((x) => x !== 'all').length ? ` (${[status, cat, brgy, origin].filter((x) => x !== 'all').length})` : ''}`}</Btn>
-        <div className="adm-filters__more" data-open={fOpen}>
-        <Field label="Status">{(p) => <select {...p} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}><option value="all">All statuses</option><option value="open">Open (not resolved)</option>{STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select>}</Field>
-        <Field label="Problem">{(p) => <select {...p} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1) }}><option value="all">All problems</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>}</Field>
-        <Field label="Barangay">{(p) => <select {...p} value={brgy} onChange={(e) => { setBrgy(e.target.value); setPage(1) }}><option value="all">All barangays</option>{withBrgy.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</select>}</Field>
-        <Field label="Source">{(p) => <select {...p} value={origin} onChange={(e) => { setOrigin(e.target.value); setPage(1) }}><option value="all">All sources</option><option value="resident">Resident reports</option><option value="community">Community reports</option></select>}</Field>
-        <Field label="Sort by">{(p) => <select {...p} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="new">Newest first</option><option value="old">Oldest first</option><option value="status">Status</option></select>}</Field>
-        {filtered && <Btn variant="quiet" onClick={reset} className="adm-filters__clear">Clear filters</Btn>}
+      <div className="adm-toolbar">
+        <div className="adm-tabs adm-tabs--scroll" role="group" aria-label="Filter by status">
+          {tabs.map((tb) => <button key={tb.id} aria-pressed={status === tb.id} onClick={() => { setStatus(tb.id); setPage(1) }}>{tb.label}<span>{tb.n}</span></button>)}
+        </div>
+        <div className="adm-filters" role="search">
+          <Field label="Search">{(p) => <input {...p} type="search" value={q} placeholder="Reference, barangay or words" onChange={(e) => { setQ(e.target.value); setPage(1) }} />}</Field>
+          <Btn variant="secondary" icon="tune" className="adm-filters__toggle" aria-expanded={fOpen} onClick={() => setFOpen((o) => !o)}>{fOpen ? 'Hide filters' : `More filters${extra ? ` (${extra})` : ''}`}</Btn>
+          <div className="adm-filters__more" data-open={fOpen}>
+            <Field label="Problem">{(p) => <select {...p} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1) }}><option value="all">All problems</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>}</Field>
+            <Field label="Barangay">{(p) => <select {...p} value={brgy} onChange={(e) => { setBrgy(e.target.value); setPage(1) }}><option value="all">All barangays</option>{withBrgy.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</select>}</Field>
+            <Field label="Record type" hint={undefined}>{(p) => <select {...p} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}><option value="all">All records</option><option value="resident">Full reports</option><option value="community">Public records</option></select>}</Field>
+            <Field label="Sort by">{(p) => <select {...p} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="status">Needs action first</option><option value="new">Newest first</option><option value="old">Oldest first</option></select>}</Field>
+          </div>
+          {filtered && <Btn variant="quiet" onClick={reset} className="adm-filters__clear">Clear all</Btn>}
         </div>
       </div>
 
       {rows.length === 0 ? (
-        <Empty icon="clipboard" title={filtered ? 'No reports match' : 'No reports yet'} body={filtered ? 'Try a different search or clear the filters.' : 'Reports appear here when residents submit them.'} action={filtered ? <Btn onClick={reset}>Clear filters</Btn> : undefined} />
+        <Empty icon="clipboard" title={filtered ? 'No reports match' : 'No reports yet'} body={filtered ? 'Try a different search, or clear the filters.' : 'Reports appear here when residents submit them.'} action={filtered ? <Btn onClick={reset}>Clear filters</Btn> : undefined} />
       ) : (
         <>
           <div className="adm-tablewrap">
             <table className="adm-table">
-              <thead><tr><th>Reference</th><th>Problem</th><th>Barangay</th><th>Status</th><th className="adm-hide-md">Submitted</th><th className="adm-hide-md adm-hide-lg">Source</th><th><span className="adm-sr">Open</span></th></tr></thead>
+              <thead><tr><th>Report</th><th>Barangay</th><th>Status</th><th className="adm-hide-md">Reported</th><th><span className="adm-sr">Open</span></th></tr></thead>
               <tbody>
                 {view.map((r) => (
-                  <tr key={r.ref} onClick={() => open(r)}>
-                    <td><Link to={`/admin/reports/${r.ref}`} className="adm-strong">{r.ref}</Link></td>
-                    <td>{catLabel(r.category)}</td>
-                    <td>{r.barangay}{r.sitio ? <span className="adm-muted"> · {r.sitio}</span> : null}</td>
+                  <tr key={r.ref} onClick={() => nav(`/admin/reports/${r.ref}`)}>
+                    <td><div className="adm-cell"><Tile icon={catIcon(r.category)} /><div><Link to={`/admin/reports/${r.ref}`} className="adm-strong">{catLabel(r.category)}</Link><span className="adm-muted adm-block adm-tiny">{r.ref}{r.origin === 'community' ? ' · Public record' : ''}</span></div></div></td>
+                    <td>{r.barangay}{r.sitio ? <span className="adm-muted adm-block adm-tiny">{r.sitio}</span> : null}</td>
                     <td><StatusBadge s={r.status} /></td>
-                    <td className="adm-hide-md">{day(r.submittedAt)}</td>
-                    <td className="adm-hide-md adm-hide-lg">{r.origin === 'resident' ? 'Resident' : 'Community'}</td>
+                    <td className="adm-hide-md adm-nowrap">{day(r.submittedAt)}<span className="adm-muted adm-block adm-tiny">{r.status === 'resolved' ? 'Closed' : `Waiting ${ago(r.submittedAt)}`}</span></td>
                     <td className="adm-chev"><Icon name="right" size={18} /></td>
                   </tr>
                 ))}
@@ -162,9 +195,10 @@ export function Reports({ detailRef, who }: { detailRef?: string; who: string })
             {view.map((r) => (
               <li key={r.ref}>
                 <Link to={`/admin/reports/${r.ref}`} className="adm-rcard">
-                  <span className="adm-rcard__top"><b>{r.ref}</b><StatusBadge s={r.status} /></span>
-                  <span>{catLabel(r.category)}</span>
-                  <span className="adm-muted">{r.barangay}{r.sitio ? ` · ${r.sitio}` : ''} · {day(r.submittedAt)}</span>
+                  <Tile icon={catIcon(r.category)} />
+                  <span className="adm-rcard__top"><span>{catLabel(r.category)}</span><StatusBadge s={r.status} /></span>
+                  <span className="adm-muted adm-tiny">{r.ref}{r.origin === 'community' ? ' · Public record' : ''}</span>
+                  <span className="adm-muted">{r.barangay}{r.sitio ? ` · ${r.sitio}` : ''} · {r.status === 'resolved' ? day(r.submittedAt) : `waiting ${ago(r.submittedAt)}`}</span>
                 </Link>
               </li>
             ))}
@@ -181,7 +215,9 @@ export function Reports({ detailRef, who }: { detailRef?: string; who: string })
 
 function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: string; onClose: () => void; onChanged: () => void }) {
   const toast = useToast()
-  const [next, setNext] = useState<ReportStatus>(r.status)
+  const next = NEXT[r.status]
+  const [editing, setEditing] = useState(false)
+  const [to, setTo] = useState<ReportStatus>(next ?? 'review')
   const [note, setNote] = useState('')
   const [err, setErr] = useState<{ status?: string; note?: string }>({})
   const [confirm, setConfirm] = useState(false)
@@ -192,52 +228,67 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
     if (f?.evidence?.blobKey) void evidenceStore.get(f.evidence.blobKey).then((b) => { if (b) { url = URL.createObjectURL(b); setVideo(url) } })
     return () => { if (url) URL.revokeObjectURL(url) }
   }, [f?.evidence?.blobKey])
-  useEffect(() => { setNext(r.status); setNote('') }, [r.ref, r.status])
+  useEffect(() => { setEditing(false); setTo(NEXT[r.status] ?? 'review'); setNote(''); setErr({}) }, [r.ref, r.status])
 
   const check = () => {
     const e: typeof err = {}
-    if (next === r.status) e.status = 'Choose a different status from the current one.'
+    if (to === r.status) e.status = 'Choose a different status from the current one.'
     if (note.trim().length < 3) e.note = 'Add a short note. The resident sees it in the timeline.'
     setErr(e)
     return !e.status && !e.note
   }
   const save = () => {
-    try { setReportStatus(r.ref, next, note, who); toast('ok', `${r.ref} is now ${STATUS_LABEL[next].toLowerCase()}.`); setConfirm(false); onChanged() }
+    try { setReportStatus(r.ref, to, note, who); toast('ok', `${r.ref} is now ${STATUS_LABEL[to].toLowerCase()}.`); setConfirm(false); onChanged() }
     catch { toast('bad', 'The change could not be saved. Storage may be full or blocked.') }
   }
-  const submit = (e: FormEvent) => { e.preventDefault(); if (!check()) return; if (next === 'resolved') setConfirm(true); else save() }
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!check()) return; if (to === 'resolved') setConfirm(true); else save() }
 
   return (
     <Panel title={r.ref} onClose={onClose}>
-      <div className="adm-detail__badges"><StatusBadge s={r.status} /><Badge tone="none">{r.origin === 'resident' ? 'Resident report' : 'Community report'}</Badge></div>
-      <dl className="adm-dl">
-        <div><dt>Problem</dt><dd>{catLabel(r.category)}</dd></div>
-        <div><dt>Barangay</dt><dd>{r.barangay}</dd></div>
-        <div><dt>Purok</dt><dd>{r.sitio || '—'}</dd></div>
-        <div><dt>Submitted</dt><dd>{when(r.submittedAt)}</dd></div>
-        {f?.street && <div><dt>Street</dt><dd>{f.street}</dd></div>}
-        {f?.landmark && <div><dt>Landmark</dt><dd>{f.landmark}</dd></div>}
-        {f && <div><dt>Location</dt><dd>{f.location.lat.toFixed(5)}, {f.location.lng.toFixed(5)}{f.location.gpsAccuracyM ? ` · GPS ±${f.location.gpsAccuracyM} m` : ''}</dd></div>}
-      </dl>
+      <div className="adm-detail__head">
+        <Tile icon={catIcon(r.category)} size="lg" />
+        <div><h3>{catLabel(r.category)}</h3><p className="adm-muted">{r.barangay}{r.sitio ? ` · ${r.sitio}` : ''}</p></div>
+        <div className="adm-detail__badges"><StatusBadge s={r.status} /><Badge tone="none">{TYPE_LABEL[r.origin]}</Badge></div>
+      </div>
+
+      <section className="adm-action" aria-label="Update status">
+        {!editing ? (
+          <>
+            <div><b>Where this report stands</b><p className="adm-muted">{r.status === 'resolved' ? 'Closed. You can reopen it if the problem comes back.' : `Next step: ${STATUS_LABEL[NEXT[r.status]!].toLowerCase()}.`}</p></div>
+            <Btn variant="primary" onClick={() => { setEditing(true); setTo(NEXT[r.status] ?? 'review') }}>{NEXT_VERB[r.status]}</Btn>
+          </>
+        ) : (
+          <form className="adm-form" onSubmit={submit} noValidate>
+            <Field label="Move to" error={err.status}>{(p) => <select {...p} value={to} onChange={(e) => setTo(e.target.value as ReportStatus)}>{STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{s === r.status ? ' (current)' : ''}</option>)}</select>}</Field>
+            <Field label="Note for the timeline" error={err.note} hint="Say what was checked or decided. Do not promise a visit time unless one is confirmed.">{(p) => <textarea {...p} rows={3} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} autoFocus />}</Field>
+            <div className="adm-form__acts"><Btn variant="quiet" type="button" onClick={() => setEditing(false)}>Cancel</Btn><Btn variant="primary" type="submit">Save status</Btn></div>
+          </form>
+        )}
+      </section>
+
+      <section><h4 className="adm-sec">Details</h4>
+        <dl className="adm-dl">
+          <div><dt>Reported</dt><dd>{when(r.submittedAt)}</dd></div>
+          <div><dt>Waiting</dt><dd>{r.status === 'resolved' ? 'Closed' : ago(r.submittedAt)}</dd></div>
+          {f?.street && <div><dt>Street</dt><dd>{f.street}</dd></div>}
+          {f?.landmark && <div><dt>Landmark</dt><dd>{f.landmark}</dd></div>}
+          {f && <div className="adm-dl__wide"><dt>Location</dt><dd>{f.location.lat.toFixed(5)}, {f.location.lng.toFixed(5)}{f.location.gpsAccuracyM ? ` · GPS ±${f.location.gpsAccuracyM} m` : ''}</dd></div>}
+        </dl>
+      </section>
       {f ? (
         <>
-          <h3 className="adm-h3">What the resident wrote</h3>
-          <p className="adm-quote">{f.description || 'No description.'}</p>
-          <h3 className="adm-h3">Video</h3>
-          {video ? <video className="adm-video" src={video} controls playsInline /> : <p className="adm-muted">{f.evidence?.kind === 'none' ? 'No video. The resident continued without one.' : f.evidence ? `A ${f.evidence.durationS ?? 5}-second video is attached to this report.` : 'No video was added.'}</p>}
+          <section><h4 className="adm-sec">What the resident wrote</h4><p className="adm-quote">{f.description || 'No description.'}</p></section>
+          <section><h4 className="adm-sec">Video</h4>
+            {video ? <video className="adm-video" src={video} controls playsInline /> : <p className="adm-muted">{f.evidence?.kind === 'none' ? 'No video. The resident continued without one.' : f.evidence ? `A ${f.evidence.durationS ?? 5}-second video is attached to this report.` : 'No video was added.'}</p>}
+          </section>
         </>
-      ) : <p className="adm-note"><Icon name="info" size={16} />Community reports are public records with a problem, place and status only. The resident’s words, exact spot and video are not available.</p>}
-      <h3 className="adm-h3">Timeline</h3>
-      <ol className="adm-timeline">
-        {[...r.events].reverse().map((e, i) => <li key={i}><StatusBadge s={e.status} /><span>{e.note}</span><time>{when(e.at)}</time></li>)}
-      </ol>
-      <form className="adm-form" onSubmit={submit} noValidate>
-        <h3 className="adm-h3">Update status</h3>
-        <Field label="New status" error={err.status}>{(p) => <select {...p} value={next} onChange={(e) => setNext(e.target.value as ReportStatus)}>{STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{s === r.status ? ' (current)' : ''}</option>)}</select>}</Field>
-        <Field label="Note for the timeline" error={err.note} hint="Say what was checked or decided. Do not promise a visit time unless one is confirmed.">{(p) => <textarea {...p} rows={3} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
-        <Btn variant="primary" type="submit">Save status</Btn>
-      </form>
-      {confirm && <Confirm title="Mark as resolved?" confirm="Mark resolved" onClose={() => setConfirm(false)} onConfirm={save} body={<p>{r.ref} will be closed. The resident sees it as resolved with your note. You can still reopen it by choosing another status.</p>} />}
+      ) : <p className="adm-note"><Icon name="info" size={16} />This is a public record: only the problem, the place and the status are known. The resident’s words, exact spot and video are not available.</p>}
+      <section><h4 className="adm-sec">Timeline</h4>
+        <ol className="adm-timeline">
+          {[...r.events].reverse().map((e, i) => <li key={i}><span className="adm-timeline__top"><StatusBadge s={e.status} /><time>{when(e.at)}</time></span><span>{e.note}</span></li>)}
+        </ol>
+      </section>
+      {confirm && <Confirm title="Mark as resolved?" confirm="Mark resolved" onClose={() => setConfirm(false)} onConfirm={save} body={<p>{r.ref} will be closed. The resident sees it as resolved with your note. You can reopen it later by choosing another status.</p>} />}
     </Panel>
   )
 }
@@ -261,7 +312,7 @@ export function Notices({ who }: { who: string }) {
 
   return (
     <>
-      <PageHead title="Notices" sub="Service notices residents see in Updates and on Home. Publish one, edit it or end it." actions={<Btn variant="primary" icon="plus" onClick={() => setEdit('new')}>New notice</Btn>} />
+      <PageHead icon="bell" title="Notices" sub="Service notices residents see in Updates and on Home. Publish one, edit it or end it." actions={<Btn variant="primary" icon="plus" onClick={() => setEdit('new')}>New notice</Btn>} />
       <div className="adm-tabs" role="group" aria-label="Filter by state">
         {(['all', 'active', 'upcoming', 'ended'] as const).map((f) => <button key={f} aria-pressed={filter === f} onClick={() => { setFilter(f); setPage(1) }}>{f === 'all' ? 'All' : PHASE_LABEL[f]}<span>{f === 'all' ? all.length : all.filter((n) => phaseOf(n, now) === f).length}</span></button>)}
       </div>
@@ -269,17 +320,16 @@ export function Notices({ who }: { who: string }) {
         <>
           <div className="adm-tablewrap">
             <table className="adm-table adm-table--static">
-              <thead><tr><th>Notice</th><th>Type</th><th>Areas</th><th className="adm-hide-md">Window</th><th>State</th><th><span className="adm-sr">Actions</span></th></tr></thead>
+              <thead><tr><th>Notice</th><th>Areas</th><th>When</th><th>State</th><th><span className="adm-sr">Actions</span></th></tr></thead>
               <tbody>
                 {view.map((n) => {
                   const p = phaseOf(n, now)
                   return (
                     <tr key={n.id}>
-                      <td><b className="adm-strong">{n.title.en}</b><span className="adm-muted adm-block">{n.id}</span></td>
-                      <td>{KIND_LABEL[n.kind]}</td>
+                      <td><div className="adm-cell"><Tile icon={KIND_ICON[n.kind]} /><div><b className="adm-strong">{n.title.en}</b><span className="adm-muted adm-block adm-tiny">{KIND_LABEL[n.kind]} · {n.id}</span></div></div></td>
                       <td>{areas(n)}</td>
-                      <td className="adm-hide-md">{when(n.startsAt)}<span className="adm-muted adm-block">{n.endsAt ? `to ${when(n.endsAt)}` : 'No end time'}</span></td>
-                      <td><Badge tone={PHASE_TONE[p]}>{PHASE_LABEL[p]}</Badge></td>
+                      <td className="adm-nowrap">{short(n.startsAt)}<span className="adm-muted adm-block adm-tiny">{n.endsAt ? `until ${short(n.endsAt)}` : 'No end time'}</span></td>
+                      <td><Badge tone={PHASE_TONE[p]} icon={PHASE_ICON[p]}>{PHASE_LABEL[p]}</Badge></td>
                       <td><NoticeActions n={n} p={p} onEdit={() => setEdit(n)} onEnd={() => setEnd(n)} onDelete={() => setDel(n)} /></td>
                     </tr>
                   )
@@ -292,10 +342,11 @@ export function Notices({ who }: { who: string }) {
               const p = phaseOf(n, now)
               return (
                 <li key={n.id} className="adm-rcard">
-                  <span className="adm-rcard__top"><b>{n.title.en}</b><Badge tone={PHASE_TONE[p]}>{PHASE_LABEL[p]}</Badge></span>
-                  <span className="adm-muted">{KIND_LABEL[n.kind]} · {areas(n)}</span>
-                  <span className="adm-muted">{when(n.startsAt)}{n.endsAt ? ` to ${when(n.endsAt)}` : ''}</span>
-                  <NoticeActions n={n} p={p} onEdit={() => setEdit(n)} onEnd={() => setEnd(n)} onDelete={() => setDel(n)} />
+                  <Tile icon={KIND_ICON[n.kind]} />
+                  <span className="adm-rcard__top"><span>{n.title.en}</span><Badge tone={PHASE_TONE[p]} icon={PHASE_ICON[p]}>{PHASE_LABEL[p]}</Badge></span>
+                  <span className="adm-muted adm-tiny">{KIND_LABEL[n.kind]} · {n.id}</span>
+                  <span className="adm-muted">{areas(n)} · {short(n.startsAt)}{n.endsAt ? ` to ${short(n.endsAt)}` : ''}</span>
+                  <div className="adm-rcard__acts"><NoticeActions n={n} p={p} onEdit={() => setEdit(n)} onEnd={() => setEnd(n)} onDelete={() => setDel(n)} labels /></div>
                 </li>
               )
             })}
@@ -309,12 +360,13 @@ export function Notices({ who }: { who: string }) {
     </>
   )
 }
-function NoticeActions({ n, p, onEdit, onEnd, onDelete }: { n: Announcement; p: NoticePhase; onEdit: () => void; onEnd: () => void; onDelete: () => void }) {
+function NoticeActions({ n, p, onEdit, onEnd, onDelete, labels }: { n: Announcement; p: NoticePhase; onEdit: () => void; onEnd: () => void; onDelete: () => void; labels?: boolean }) {
+  // Icon buttons in the table, labelled buttons on cards, in the same order everywhere: edit, end, delete.
   return (
     <span className="adm-acts">
-      <Btn variant="quiet" icon="edit" onClick={onEdit} aria-label={`Edit ${n.title.en}`}>Edit</Btn>
-      {p !== 'ended' && <Btn variant="quiet" icon="clock" onClick={onEnd} aria-label={`End ${n.title.en}`}>End</Btn>}
-      {!BUILT_IN_IDS.has(n.id) && <Btn variant="quiet" icon="trash" onClick={onDelete} aria-label={`Delete ${n.title.en}`}>Delete</Btn>}
+      {labels ? <Btn variant="quiet" icon="edit" onClick={onEdit} aria-label={`Edit ${n.title.en}`}>Edit</Btn> : <IconBtn icon="edit" label={`Edit ${n.title.en}`} onClick={onEdit} />}
+      {p !== 'ended' && (labels ? <Btn variant="quiet" icon="clock" onClick={onEnd} aria-label={`End ${n.title.en}`}>End</Btn> : <IconBtn icon="clock" label={`End ${n.title.en}`} onClick={onEnd} />)}
+      {!BUILT_IN_IDS.has(n.id) && (labels ? <Btn variant="quiet" icon="trash" onClick={onDelete} aria-label={`Delete ${n.title.en}`}>Delete</Btn> : <IconBtn danger icon="trash" label={`Delete ${n.title.en}`} onClick={onDelete} />)}
     </span>
   )
 }
@@ -383,6 +435,119 @@ function NoticeForm({ initial, who, onClose, onSaved }: { initial: Announcement 
   )
 }
 
+/* ================= Residents ================= */
+const LANG_NAME: Record<string, string> = { en: 'English', fil: 'Filipino', ceb: 'Bisaya' }
+const initials = (n: string) => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()
+export function Residents({ detailId, who }: { detailId?: string; who: string }) {
+  const [version, setVersion] = useState(0)
+  const [q, setQ] = useState('')
+  const [state, setState] = useState<'all' | 'in' | 'out'>('all')
+  const all = useMemo(() => residents(), [version])
+  const rows = all.filter((r) => (state === 'all' ? true : state === 'in' ? r.signedIn : !r.signedIn) && (!q.trim() || `${r.name} ${r.email} ${r.barangay}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const detail = detailId ? all.find((r) => r.id === detailId) : undefined
+  const sent = all.reduce((n, r) => n + r.reports.length, 0)
+  const open = all.reduce((n, r) => n + r.reports.filter((x) => x.status !== 'resolved').length, 0)
+  const stats: { k: string; v: number; n: string; icon: IconName }[] = [
+    { k: 'Resident accounts', v: all.length, n: 'with a HUTline profile', icon: 'user' },
+    { k: 'Signed in', v: all.filter((r) => r.signedIn).length, n: 'on this device now', icon: 'checkCircle' },
+    { k: 'Reports sent', v: sent, n: `${open} still open`, icon: 'clipboard' },
+    { k: 'Notices on', v: all.filter((r) => r.notices).length, n: 'get water notices', icon: 'bell' },
+  ]
+  return (
+    <>
+      <PageHead icon="user" title="Residents" sub="The people who use the resident app: their barangay, language and notifications, and the reports they sent." />
+      <div className="adm-stats">
+        {stats.map((c) => <div key={c.k} className="adm-stat"><span className="adm-stat__top"><Tile icon={c.icon} size="sm" />{c.k}</span><b>{c.v}</b><span className="adm-stat__n">{c.n}</span></div>)}
+      </div>
+      <div className="adm-toolbar">
+        <div className="adm-tabs" role="group" aria-label="Filter by sign-in">
+          {([['all', 'All'], ['in', 'Signed in'], ['out', 'Signed out']] as const).map(([id, label]) => <button key={id} aria-pressed={state === id} onClick={() => setState(id)}>{label}<span>{id === 'all' ? all.length : all.filter((r) => (id === 'in') === r.signedIn).length}</span></button>)}
+        </div>
+        <div className="adm-filters adm-filters--one" role="search"><Field label="Search">{(f) => <input {...f} type="search" value={q} placeholder="Name, e-mail or barangay" onChange={(e) => setQ(e.target.value)} />}</Field></div>
+      </div>
+      {rows.length === 0 ? <Empty icon="user" title="No residents match" body="Try a different search or filter." action={<Btn onClick={() => { setQ(''); setState('all') }}>Clear</Btn>} /> : (
+        <>
+          <div className="adm-tablewrap">
+            <table className="adm-table">
+              <thead><tr><th>Resident</th><th>Barangay</th><th>Language</th><th>Notifications</th><th>Reports</th><th>Status</th><th><span className="adm-sr">Open</span></th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} onClick={() => nav(`/admin/residents/${r.id}`)}>
+                    <td><div className="adm-cell"><span className="adm-avatar">{initials(r.name)}</span><div><Link to={`/admin/residents/${r.id}`} className="adm-strong">{r.name}</Link><span className="adm-muted adm-block adm-tiny">{r.email}</span></div></div></td>
+                    <td>{r.barangay}</td><td>{LANG_NAME[r.lang]}</td>
+                    <td><span className="adm-chips">{r.notices && <Badge tone="info" icon="bell">Notices</Badge>}{r.reportUpdates && <Badge tone="info" icon="clipboard">Reports</Badge>}{!r.notices && !r.reportUpdates && <span className="adm-muted">Off</span>}</span></td>
+                    <td className="adm-nowrap">{r.reports.length}</td>
+                    <td><Badge tone={r.signedIn ? 'ok' : 'none'} icon={r.signedIn ? 'checkCircle' : 'lock'}>{r.signedIn ? 'Signed in' : 'Signed out'}</Badge></td>
+                    <td className="adm-chev"><Icon name="right" size={18} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="adm-cards">
+            {rows.map((r) => (
+              <li key={r.id}>
+                <Link to={`/admin/residents/${r.id}`} className="adm-rcard">
+                  <span className="adm-avatar">{initials(r.name)}</span>
+                  <span className="adm-rcard__top"><span>{r.name}</span><Badge tone={r.signedIn ? 'ok' : 'none'} icon={r.signedIn ? 'checkCircle' : 'lock'}>{r.signedIn ? 'Signed in' : 'Signed out'}</Badge></span>
+                  <span className="adm-muted adm-tiny">{r.email}</span>
+                  <span className="adm-muted">{r.barangay} · {LANG_NAME[r.lang]} · {r.reports.length} {r.reports.length === 1 ? 'report' : 'reports'}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="adm-note adm-note--foot"><Icon name="info" size={16} />There is no accounts server yet, so this list is the resident profile saved by the resident app on this device. Changes made here are written to that profile.</p>
+      {detailId && (detail ? <ResidentDetail r={detail} who={who} onClose={() => nav('/admin/residents')} onChanged={() => setVersion((v) => v + 1)} /> : <Panel title="Resident not found" onClose={() => nav('/admin/residents')}><Empty icon="alert" title="No such resident" body="Go back to the list." /></Panel>)}
+    </>
+  )
+}
+
+function ResidentDetail({ r, who, onClose, onChanged }: { r: Resident; who: string; onClose: () => void; onChanged: () => void }) {
+  const toast = useToast()
+  const [confirm, setConfirm] = useState<'out' | 'prefs' | null>(null)
+  const [psgc, setPsgc] = useState(r.psgc)
+  const sorted = useMemo(() => [...BARANGAYS].sort((a, b) => a.name.localeCompare(b.name)), [])
+  const done = (m: string) => { setConfirm(null); onChanged(); toast('ok', m) }
+  return (
+    <Panel title="Resident" onClose={onClose}>
+      <div className="adm-detail__head">
+        <span className="adm-avatar adm-avatar--lg">{initials(r.name)}</span>
+        <div><h3>{r.name}</h3><p className="adm-muted">{r.email}</p></div>
+        <div className="adm-detail__badges"><Badge tone={r.signedIn ? 'ok' : 'none'} icon={r.signedIn ? 'checkCircle' : 'lock'}>{r.signedIn ? 'Signed in' : 'Signed out'}</Badge></div>
+      </div>
+      <section><h4 className="adm-sec">Profile</h4>
+        <dl className="adm-dl">
+          <div><dt>Barangay</dt><dd>{r.barangay}</dd></div><div><dt>Language</dt><dd>{LANG_NAME[r.lang]}</dd></div>
+          <div><dt>Water notices</dt><dd>{r.notices ? 'On' : 'Off'}</dd></div><div><dt>Report updates</dt><dd>{r.reportUpdates ? 'On' : 'Off'}</dd></div>
+        </dl>
+      </section>
+      <section className="adm-action" aria-label="Manage resident">
+        <form className="adm-form" onSubmit={(e) => { e.preventDefault(); if (psgc === r.psgc) return; updateResident(r.id, { areaPsgc: psgc }, who, `Changed barangay to ${brgyName(psgc)}`); done(`Barangay changed to ${brgyName(psgc)}.`) }}>
+          <Field label="Barangay" hint="Notices and schedules in the resident app follow this.">{(f) => <select {...f} value={psgc} onChange={(e) => setPsgc(e.target.value)}>{sorted.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</select>}</Field>
+          <div className="adm-form__acts"><Btn variant="primary" type="submit" disabled={psgc === r.psgc}>Save barangay</Btn></div>
+        </form>
+        <div className="adm-acts adm-acts--wrap">
+          <Btn variant="secondary" icon="refresh" onClick={() => setConfirm('prefs')}>Reset notifications</Btn>
+          <Btn variant="danger" icon="logout" disabled={!r.signedIn} onClick={() => setConfirm('out')}>Sign out of the app</Btn>
+        </div>
+      </section>
+      <section><h4 className="adm-sec">Reports sent ({r.reports.length})</h4>
+        {r.reports.length === 0 ? <p className="adm-muted">This resident has not sent a report.</p> : (
+          <ul className="adm-list">
+            {r.reports.map((x) => (
+              <li key={x.ref}><Link to={`/admin/reports/${x.ref}`} className="adm-list__row adm-list__row--sm"><Tile icon={catIcon(x.category)} size="sm" /><span className="adm-list__main"><span>{catLabel(x.category)}</span><span className="adm-muted">{x.ref} · {day(x.submittedAt)}</span></span><StatusBadge s={x.status} /><Icon name="right" size={18} /></Link></li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {confirm === 'out' && <Confirm title="Sign this resident out?" confirm="Sign out" danger onClose={() => setConfirm(null)} onConfirm={() => { updateResident(r.id, { user: 'guest' }, who, 'Signed the resident out'); done('Signed out. They continue as a guest.') }} body={<p>{r.name} is signed out of the resident app. They can still read notices and schedules as a guest, and sign back in.</p>} />}
+      {confirm === 'prefs' && <Confirm title="Reset notifications?" confirm="Reset" onClose={() => setConfirm(null)} onConfirm={() => { updateResident(r.id, { prefs: { notices: true, reports: true } }, who, 'Reset notification settings'); done('Notifications turned back on.') }} body={<p>Water notices and report updates are turned on again for {r.name}.</p>} />}
+    </Panel>
+  )
+}
+
 /* ================= Activity ================= */
 export function Activity() {
   const [page, setPage] = useState(1)
@@ -390,7 +555,7 @@ export function Activity() {
   const pages = Math.max(1, Math.ceil(log.length / 15)), at = Math.min(page, pages)
   return (
     <>
-      <PageHead title="Activity" sub="Changes made from this admin site: who did what and when." />
+      <PageHead icon="list" title="Activity" sub="Changes made from this admin site: who did what and when." />
       {log.length === 0 ? <Empty icon="list" title="No activity yet" body="Status changes, notices and sign-ins made here are recorded in this list." /> : (
         <>
           <div className="adm-tablewrap">
@@ -400,7 +565,7 @@ export function Activity() {
             </table>
           </div>
           <ul className="adm-cards">
-            {log.slice((at - 1) * 15, at * 15).map((a) => <li key={a.id} className="adm-rcard"><span className="adm-rcard__top"><b>{a.action}</b></span><span>{a.target}</span><span className="adm-muted">{a.who} · {when(a.at)}</span></li>)}
+            {log.slice((at - 1) * 15, at * 15).map((a) => <li key={a.id} className="adm-rcard"><Tile icon="list" /><span className="adm-rcard__top"><span>{a.action}</span></span><span>{a.target}</span><span className="adm-muted adm-tiny">{a.who} · {when(a.at)}</span></li>)}
           </ul>
           <Pager page={at} pages={pages} total={log.length} per={15} onPage={setPage} />
         </>
@@ -410,35 +575,129 @@ export function Activity() {
 }
 
 /* ================= Settings ================= */
-export function Settings({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
+const SECTIONS: { id: string; label: string; desc: string; icon: IconName }[] = [
+  { id: 'account', label: 'Account', desc: 'Who you are on this site', icon: 'user' },
+  { id: 'preferences', label: 'Preferences', desc: 'How this site looks and lists', icon: 'tune' },
+  { id: 'data', label: 'Data', desc: 'Records, exports and resets', icon: 'layers' },
+  { id: 'access', label: 'Access', desc: 'How sign-in works', icon: 'lock' },
+  { id: 'about', label: 'About', desc: 'Version, links and shortcuts', icon: 'info' },
+]
+const download = (name: string, text: string) => {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url)
+}
+export function Settings({ section, session, rail, onRail, onSession, onSignOut }: { section: string; session: Session; rail: boolean; onRail: (v: boolean) => void; onSession: (s: Session) => void; onSignOut: () => void }) {
   const toast = useToast()
-  const [reset, setReset] = useState(false)
-  const reports = useMemo(() => allReports(), [])
-  const mine = reports.filter((r) => r.origin === 'resident').length
-  const exportCsv = () => {
-    const url = URL.createObjectURL(new Blob([reportsCsv(reports)], { type: 'text/csv;charset=utf-8' }))
-    const a = document.createElement('a'); a.href = url; a.download = `hutline-reports-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(url)
-    toast('ok', `Exported ${reports.length} reports.`)
-  }
+  const [prefs, setPrefs] = useState<AdminPrefs>(() => loadPrefs())
+  const [name, setName] = useState(session.name)
+  const [nameErr, setNameErr] = useState<string>()
+  const [confirm, setConfirm] = useState<'reset' | 'activity' | null>(null)
+  const [version, setVersion] = useState(0)
+  const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0]
+  // on narrow screens the section menu scrolls sideways: keep the open section in view
+  useEffect(() => { document.querySelector('.adm-snav__item[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [section])
+  const reports = useMemo(() => allReports(), [version])
+  const notices = useMemo(() => allNotices(), [version])
+  const adm = useMemo(() => loadAdmin(), [version])
+  const setPref = (p: Partial<AdminPrefs>, msg: string) => { setPrefs(savePrefs(p)); toast('ok', msg) }
+
+  const body = (() => {
+    switch (current.id) {
+      case 'account': return (
+        <>
+          <section className="adm-sset">
+            <header><h2>Profile</h2><p>The name shown on changes you make.</p></header>
+            <div className="adm-sset__who"><span className="adm-avatar adm-avatar--lg">{initials(session.name)}</span><div><b>{session.name}</b><p className="adm-muted">Admin · signed in {when(session.at)}</p></div></div>
+            <form className="adm-form" onSubmit={(e) => { e.preventDefault(); if (name.trim().length < 2) return setNameErr('Enter at least 2 characters.'); setNameErr(undefined); const s = renameSession(name); if (s) { onSession(s); toast('ok', 'Display name saved.') } }} noValidate>
+              <Field label="Display name" error={nameErr} hint="Used in the activity list and on report status changes.">{(f) => <input {...f} value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} />}</Field>
+              <div className="adm-form__acts"><Btn variant="primary" type="submit" disabled={name.trim() === session.name}>Save name</Btn></div>
+            </form>
+          </section>
+          <section className="adm-sset">
+            <header><h2>Session</h2><p>You are signed in on this browser only.</p></header>
+            <SettingRow title="Sign out" desc="Ends this session. You will need the access code to come back."><Btn variant="secondary" icon="logout" onClick={onSignOut}>Sign out</Btn></SettingRow>
+          </section>
+        </>
+      )
+      case 'preferences': return (
+        <section className="adm-sset">
+          <header><h2>Preferences</h2><p>Saved in this browser. They change how this site looks and lists, not what residents see.</p></header>
+          <SettingRow title="Sidebar" desc="Show the navigation as icons only, to give pages more room."><Toggle on={rail} label="Collapse the sidebar" onChange={(v) => { onRail(v); toast('ok', v ? 'Sidebar collapsed.' : 'Sidebar expanded.') }} /></SettingRow>
+          <SettingRow title="Rows per page" desc="How many records lists show before paging. Applies the next time you open a list.">
+            <select aria-label="Rows per page" className="adm-select" value={prefs.pageSize} onChange={(e) => setPref({ pageSize: Number(e.target.value) as AdminPrefs['pageSize'] }, 'Rows per page saved.')}><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></select>
+          </SettingRow>
+          <SettingRow title="Reports order" desc="How the Reports list is sorted when you open it.">
+            <select aria-label="Reports order" className="adm-select" value={prefs.sort} onChange={(e) => setPref({ sort: e.target.value as AdminPrefs['sort'] }, 'Reports order saved.')}><option value="status">Needs action first</option><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+          </SettingRow>
+          <SettingRow title="Appearance" desc="The admin site is always light. It uses the same colours, icons and type as the resident app."><Badge tone="none" icon="sun">Light only</Badge></SettingRow>
+        </section>
+      )
+      case 'data': return (
+        <>
+          <section className="adm-sset">
+            <header><h2>Records</h2><p>What this site works on right now.</p></header>
+            <dl className="adm-counts">
+              <div><dt>Reports</dt><dd>{reports.length}</dd></div><div><dt>Public records</dt><dd>{reports.filter((r) => r.origin === 'community').length}</dd></div>
+              <div><dt>Notices</dt><dd>{notices.length}</dd></div><div><dt>Published here</dt><dd>{adm.notices.length}</dd></div><div><dt>Activity entries</dt><dd>{adm.audit.length}</dd></div>
+            </dl>
+            <p className="adm-note"><Icon name="info" size={16} />HUTline has no server yet. These records come from the resident app’s storage on this device and the data that ships with the app.</p>
+          </section>
+          <section className="adm-sset">
+            <header><h2>Export</h2><p>Download a copy as a spreadsheet file (CSV).</p></header>
+            <SettingRow title="Reports" desc={`${reports.length} reports with status, barangay and the resident’s description.`}><Btn variant="secondary" onClick={() => { download(`hutline-reports-${new Date().toISOString().slice(0, 10)}.csv`, reportsCsv(reports)); toast('ok', `Exported ${reports.length} reports.`) }}>Export reports</Btn></SettingRow>
+            <SettingRow title="Notices" desc={`${notices.length} notices with type, areas and times.`}><Btn variant="secondary" onClick={() => { download(`hutline-notices-${new Date().toISOString().slice(0, 10)}.csv`, noticesCsv(notices)); toast('ok', `Exported ${notices.length} notices.`) }}>Export notices</Btn></SettingRow>
+          </section>
+          <section className="adm-sset adm-sset--danger">
+            <header><h2>Danger zone</h2><p>These cannot be undone.</p></header>
+            <SettingRow danger title="Reset admin changes" desc="Removes notices published or edited here and status changes made to public records. Reports saved on this device keep their status."><Btn variant="danger" icon="trash" onClick={() => setConfirm('reset')}>Reset changes</Btn></SettingRow>
+            <SettingRow danger title="Clear the activity list" desc="Deletes the list of changes made from this site."><Btn variant="danger" icon="trash" onClick={() => setConfirm('activity')}>Clear activity</Btn></SettingRow>
+          </section>
+        </>
+      )
+      case 'access': return (
+        <section className="adm-sset">
+          <header><h2>How access works</h2><p>This is a prototype sign-in, so here is what it does and does not do.</p></header>
+          <SettingRow title="Access code" desc="Signing in needs the admin access code, which is set when the site is built (VITE_ADMIN_ACCESS_CODE). It is not shown here."><Badge tone="ok" icon="lock">Required</Badge></SettingRow>
+          <SettingRow title="Session" desc="Your session lasts until you sign out or close this tab. Nothing is remembered on the device afterwards."><Badge tone="info" icon="clock">This tab</Badge></SettingRow>
+          <SettingRow title="Roles" desc="Everyone who signs in has full access. There are no separate roles yet."><Badge tone="none" icon="user">One role</Badge></SettingRow>
+          <p className="adm-note"><Icon name="alert" size={16} />The access code is checked in the browser, so it keeps casual visitors out but is not real security. Before launch, replace it with server-side accounts and roles.</p>
+        </section>
+      )
+      default: return (
+        <>
+          <section className="adm-sset">
+            <header><h2>HUTline Admin</h2><p>The service desk side of the HUTline resident app.</p></header>
+            <SettingRow title="Version" desc="Matches the resident app."><Badge tone="none">v1.0</Badge></SettingRow>
+            <SettingRow title="Resident app" desc="Open the resident app in its phone and tablet preview."><a className="adm-btn adm-btn--secondary" href="/?view=device"><Icon name="globe" size={18} />Open resident app</a></SettingRow>
+          </section>
+          <section className="adm-sset">
+            <header><h2>Keyboard shortcuts</h2><p>Work faster without the mouse.</p></header>
+            <dl className="adm-keys">
+              <div><dt><kbd>/</kbd></dt><dd>Jump to the search box</dd></div>
+              <div><dt><kbd>Esc</kbd></dt><dd>Close a panel or dialog</dd></div>
+              <div><dt><kbd>Tab</kbd></dt><dd>Move between fields and buttons</dd></div>
+            </dl>
+          </section>
+        </>
+      )
+    }
+  })()
+
   return (
     <>
-      <PageHead title="Settings" sub="Your admin session and the data this site works on." />
-      <div className="adm-grid adm-grid--2">
-        <section className="adm-card">
-          <h2>Your session</h2>
-          <dl className="adm-dl adm-dl--stack"><div><dt>Signed in as</dt><dd>{session.name}</dd></div><div><dt>Since</dt><dd>{when(session.at)}</dd></div></dl>
-          <Btn variant="secondary" icon="logout" onClick={onSignOut}>Sign out</Btn>
-        </section>
-        <section className="adm-card">
-          <h2>Data</h2>
-          <p className="adm-muted">HUTline has no server yet. Reports saved on this device ({mine}) and the community reports and notices that ship with the app are the records shown here. Changes you make are saved to the same storage the resident app reads.</p>
-          <div className="adm-acts adm-acts--wrap">
-            <Btn variant="secondary" onClick={exportCsv}>Export reports (CSV)</Btn>
-            <Btn variant="danger" icon="trash" onClick={() => setReset(true)}>Reset admin changes</Btn>
-          </div>
-        </section>
+      <PageHead icon="tune" title="Settings" sub="Your account, how this site behaves, and the data it works on." />
+      <div className="adm-settings">
+        <nav className="adm-snav" aria-label="Settings sections">
+          {SECTIONS.map((s) => (
+            <Link key={s.id} to={`/admin/settings/${s.id}`} className="adm-snav__item" aria-current={s.id === current.id ? 'page' : undefined}>
+              <Tile icon={s.icon} size="sm" /><span><b>{s.label}</b><small>{s.desc}</small></span>
+            </Link>
+          ))}
+        </nav>
+        <div className="adm-settings__body">{body}</div>
       </div>
-      {reset && <Confirm title="Reset admin changes?" confirm="Reset" danger onClose={() => setReset(false)} onConfirm={() => { resetAdminChanges(session.name); setReset(false); toast('ok', 'Admin changes reset. Reload the resident app to see the original data.') }} body={<p>Notices you published or edited here and status changes made to community reports are removed. Reports saved on this device keep their current status, and the activity list is kept.</p>} />}
+      {confirm === 'reset' && <Confirm title="Reset admin changes?" confirm="Reset" danger onClose={() => setConfirm(null)} onConfirm={() => { resetAdminChanges(session.name); setConfirm(null); setVersion((v) => v + 1); toast('ok', 'Admin changes reset. Reload the resident app to see the original data.') }} body={<p>Notices you published or edited here and status changes made to public records are removed. Reports saved on this device keep their status, and the activity list is kept.</p>} />}
+      {confirm === 'activity' && <Confirm title="Clear the activity list?" confirm="Clear" danger onClose={() => setConfirm(null)} onConfirm={() => { clearActivity(session.name); setConfirm(null); setVersion((v) => v + 1); toast('ok', 'Activity list cleared.') }} body={<p>The list of changes made from this site is deleted. This cannot be undone.</p>} />}
     </>
   )
 }

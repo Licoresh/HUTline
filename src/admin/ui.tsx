@@ -10,7 +10,11 @@ export function Btn({ variant = 'secondary', icon, busy, children, className = '
     </button>
   )
 }
-export const Badge = ({ tone = 'none', children }: { tone?: Tone; children: ReactNode }) => <span className={`adm-badge adm-badge--${tone}`}>{children}</span>
+/** The resident app's status chip: a tint, an icon and a label, so colour is never the only signal. */
+export const Badge = ({ tone = 'none', icon, children }: { tone?: Tone; icon?: IconName; children: ReactNode }) => <span className={`status status--${tone}`}>{icon && <Icon name={icon} size={14} />}{children}</span>
+/** Square icon button for table and card actions. */
+export const IconBtn = ({ icon, label, danger, ...r }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: IconName; label: string; danger?: boolean }) => <button {...r} aria-label={label} title={label} className={`adm-iconbtn${danger ? ' adm-iconbtn--danger' : ''}`}><Icon name={icon} size={19} /></button>
+export const Tile = ({ icon, size, on }: { icon: IconName; size?: 'sm' | 'lg'; on?: boolean }) => <span className={`adm-tile${size ? ` adm-tile--${size}` : ''}${on ? ' adm-tile--on' : ''}`} aria-hidden="true"><Icon name={icon} size={size === 'lg' ? 24 : size === 'sm' ? 18 : 20} /></span>
 
 /* ---- form field ---- */
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: (p: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) => ReactNode }) {
@@ -91,16 +95,16 @@ export function ToastHost({ children }: { children: ReactNode }) {
 }
 
 /* ---- page parts ---- */
-export function PageHead({ title, sub, actions }: { title: string; sub: string; actions?: ReactNode }) {
+export function PageHead({ title, sub, actions, icon }: { title: string; sub: string; actions?: ReactNode; icon?: IconName }) {
   return (
     <div className="adm-pagehead">
-      <div><h1>{title}</h1><p>{sub}</p></div>
+      <div className="adm-pagehead__lead">{icon && <Tile icon={icon} size="lg" />}<div><h1>{title}</h1><p>{sub}</p></div></div>
       {actions && <div className="adm-pagehead__acts">{actions}</div>}
     </div>
   )
 }
 export function Empty({ icon, title, body, action }: { icon: IconName; title: string; body: string; action?: ReactNode }) {
-  return <div className="adm-empty"><span><Icon name={icon} size={26} /></span><h3>{title}</h3><p>{body}</p>{action}</div>
+  return <div className="adm-empty"><Tile icon={icon} size="lg" /><h3>{title}</h3><p>{body}</p>{action}</div>
 }
 export function ErrorBox({ text, retry }: { text: string; retry?: () => void }) {
   return <div className="adm-error" role="alert"><Icon name="alert" size={20} /><div><b>Something went wrong.</b><p>{text}</p></div>{retry && <Btn onClick={retry}>Try again</Btn>}</div>
@@ -118,4 +122,17 @@ export function Pager({ page, pages, total, per, onPage }: { page: number; pages
       </div>
     </nav>
   )
+}
+
+/** One line of a settings page: what it is and what it does on the left, the control on the right (stacked on phones). */
+export function SettingRow({ title, desc, children, danger }: { title: string; desc?: ReactNode; children?: ReactNode; danger?: boolean }) {
+  return (
+    <div className={`adm-srow${danger ? ' adm-srow--danger' : ''}`}>
+      <div className="adm-srow__text"><b>{title}</b>{desc && <p>{desc}</p>}</div>
+      {children && <div className="adm-srow__ctl">{children}</div>}
+    </div>
+  )
+}
+export function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {
+  return <button role="switch" aria-checked={on} aria-label={label} className={`adm-switch${on ? ' adm-switch--on' : ''}`} onClick={() => onChange(!on)}><i /></button>
 }

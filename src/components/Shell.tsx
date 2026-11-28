@@ -174,7 +174,7 @@ export function DevicePreview({ children }: { children: ReactNode }) {
             <button aria-pressed={mode === 'phone'} onClick={() => setMode('phone')}>Phone</button>
             <button aria-pressed={mode === 'tablet'} onClick={() => setMode('tablet')}>Tablet</button>
           </div>
-          <a className="btn btn--secondary btn--sm" href="/admin">Open admin</a>
+          <a className="btn btn--secondary btn--sm" href="/admin?login=1">Open admin</a>
           <button className="btn btn--tertiary btn--sm" onClick={() => { try { localStorage.clear() } catch { /* ignore */ } location.reload() }}>Reset app data</button>
         </div>
       </div>
