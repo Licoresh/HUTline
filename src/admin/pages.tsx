@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from '../components/icons'
 import { BARANGAYS, CATEGORIES, STATUS_LABEL, STATUS_ORDER, INVALID_REASONS, brgyName, catLabel, isClosed, phaseOf, type NoticePhase } from '../data/sample'
 import { evidenceStore } from '../lib/video'
@@ -336,7 +337,7 @@ export function Notices({ who }: { who: string }) {
                   return (
                     <tr key={n.id}>
                       <td><div className="adm-cell"><Tile icon={KIND_ICON[n.kind]} /><div><b className="adm-strong">{n.title.en}</b><span className="adm-muted adm-block adm-tiny">{KIND_LABEL[n.kind]} · {n.id}</span></div></div></td>
-                      <td>{areas(n)}</td>
+                      <td className="adm-areacell"><AreaList n={n} /></td>
                       <td className="adm-nowrap">{short(n.startsAt)}<span className="adm-muted adm-block adm-tiny">{n.endsAt ? `until ${short(n.endsAt)}` : 'No end time'}</span></td>
                       <td><Badge tone={PHASE_TONE[p]} icon={PHASE_ICON[p]}>{PHASE_LABEL[p]}</Badge></td>
                       <td><NoticeActions n={n} p={p} onEdit={() => setEdit(n)} onEnd={() => setEnd(n)} onDelete={() => setDel(n)} /></td>
@@ -354,7 +355,7 @@ export function Notices({ who }: { who: string }) {
                   <Tile icon={KIND_ICON[n.kind]} />
                   <span className="adm-rcard__top"><span>{n.title.en}</span><Badge tone={PHASE_TONE[p]} icon={PHASE_ICON[p]}>{PHASE_LABEL[p]}</Badge></span>
                   <span className="adm-muted adm-tiny">{KIND_LABEL[n.kind]} · {n.id}</span>
-                  <span className="adm-muted">{areas(n)} · {short(n.startsAt)}{n.endsAt ? ` to ${short(n.endsAt)}` : ''}</span>
+                  <span className="adm-muted"><AreaList n={n} /> · {short(n.startsAt)}{n.endsAt ? ` to ${short(n.endsAt)}` : ''}</span>
                   <div className="adm-rcard__acts"><NoticeActions n={n} p={p} onEdit={() => setEdit(n)} onEnd={() => setEnd(n)} onDelete={() => setDel(n)} labels /></div>
                 </li>
               )
@@ -369,6 +370,22 @@ export function Notices({ who }: { who: string }) {
     </>
   )
 }
+/** Two barangay names, then a "+N" chip. Hovering or focusing the chip lists every barangay. */
+function AreaList({ n }: { n: Announcement }) {
+  const [tip, setTip] = useState<{ x: number; y: number } | null>(null)
+  if (n.areas.includes('*')) return <>Whole city</>
+  const names = n.areas.map(brgyName)
+  if (names.length <= 2) return <>{names.join(', ')}</>
+  const show = (e: React.SyntheticEvent<HTMLElement>) => { const r = e.currentTarget.getBoundingClientRect(); setTip({ x: Math.min(r.left, window.innerWidth - 260), y: r.bottom + 8 }) }
+  return (
+    <>
+      {names.slice(0, 2).join(', ')}{' '}
+      <span className="adm-morechip" tabIndex={0} aria-label={`All areas: ${names.join(', ')}`} onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)}>+{names.length - 2}</span>
+      {tip && createPortal(<span role="tooltip" className="adm-tip" style={{ left: tip.x, top: tip.y }}><b>{names.length} barangays</b>{names.map((x) => <span key={x}>{x}</span>)}</span>, document.body)}
+    </>
+  )
+}
+
 function NoticeActions({ n, p, onEdit, onEnd, onDelete, labels }: { n: Announcement; p: NoticePhase; onEdit: () => void; onEnd: () => void; onDelete: () => void; labels?: boolean }) {
   // Icon buttons in the table, labelled buttons on cards, in the same order everywhere: edit, end, delete.
   return (
@@ -486,13 +503,12 @@ export function Residents({ detailId, who }: { detailId?: string; who: string })
         <>
           <div className="adm-tablewrap">
             <table className="adm-table">
-              <thead><tr><th>Resident</th><th>Barangay</th><th>Language</th><th>Notifications</th><th>Reports</th><th>Status</th><th><span className="adm-sr">Open</span></th></tr></thead>
+              <thead><tr><th>Resident</th><th>Barangay</th><th>Language</th><th>Reports</th><th>Status</th><th><span className="adm-sr">Open</span></th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} onClick={() => nav(`/admin/residents/${r.id}`)}>
                     <td><div className="adm-cell"><span className="adm-avatar">{initials(r.name)}</span><div><Link to={`/admin/residents/${r.id}`} className="adm-strong">{r.name}</Link><span className="adm-muted adm-block adm-tiny">{r.email}</span></div></div></td>
                     <td>{r.barangay}</td><td>{LANG_NAME[r.lang]}</td>
-                    <td><span className="adm-chips">{r.notices && <Badge tone="info" icon="bell">Notices</Badge>}{r.reportUpdates && <Badge tone="info" icon="clipboard">Reports</Badge>}{!r.notices && !r.reportUpdates && <span className="adm-muted">Off</span>}</span></td>
                     <td className="adm-nowrap">{r.reports.length}</td>
                     <td><Badge tone={r.signedIn ? 'ok' : 'none'} icon={r.signedIn ? 'checkCircle' : 'lock'}>{r.signedIn ? 'Signed in' : 'Signed out'}</Badge></td>
                     <td className="adm-chev"><Icon name="right" size={18} /></td>
