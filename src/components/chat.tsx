@@ -176,10 +176,11 @@ export function ContextualChatResponse({ m, onAction, onAsk, latest }: { m: Chat
             <div className="rpc__top"><span className="nitem__tag">{r.ref}</span><ReportStatusChip status={r.status} /></div>
             <p className="rpc__title">{catLabel(r.category)}</p>
             <p className="rpc__meta"><Icon name="pin" size={15} /><span>{r.location.barangayName}, Iligan City</span></p>
-            <span className="rprog" role="img" aria-label={`Step ${STATUS_ORDER.indexOf(r.status) + 1} of 4: ${STATUS_LABEL[r.status]}`}>
-              {STATUS_ORDER.map((st, k) => <i key={st} data-on={k <= STATUS_ORDER.indexOf(r.status)} data-cur={st === r.status} />)}
-              <span className="rprog__t">{STATUS_ORDER.indexOf(r.status) + 1}/4 · {STATUS_LABEL[r.status]}</span>
-            </span>
+            {r.status === 'invalid' ? <p className="rpc__meta"><span>{r.events[r.events.length - 1]?.note}</span></p> : (
+              <span className="rprog" role="img" aria-label={`Step ${STATUS_ORDER.indexOf(r.status) + 1} of 4: ${STATUS_LABEL[r.status]}`}>
+                {STATUS_ORDER.map((st, k) => <i key={st} data-on={k <= STATUS_ORDER.indexOf(r.status)} data-cur={st === r.status} />)}
+                <span className="rprog__t">{STATUS_ORDER.indexOf(r.status) + 1}/4 · {STATUS_LABEL[r.status]}</span>
+              </span>)}
             {r.evidence && r.evidence.kind !== 'none' && <p className="rpc__meta"><Icon name="video" size={15} /><span>Video attached · {fmtClock(r.evidence.durationS ?? 5)}</span></p>}
             <SecondaryButton block small icon="clipboard" onClick={() => push({ name: 'reportDetail', ref: r.ref })}>Open report</SecondaryButton>
           </div>

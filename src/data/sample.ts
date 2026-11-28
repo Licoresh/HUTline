@@ -324,8 +324,11 @@ export const CATEGORIES: { id: Category; label: string; hint: string; icon: Icon
 ]
 export const catLabel = (c: Category) => CATEGORIES.find((x) => x.id === c)?.label ?? c
 
-export const STATUS_LABEL: Record<ReportStatus, string> = { received: 'Received', review: 'Under review', field: 'Field check', resolved: 'Resolved' }
+export const STATUS_LABEL: Record<ReportStatus, string> = { received: 'Received', review: 'Under review', field: 'Field check', resolved: 'Resolved', invalid: 'Closed: not valid' }
 export const STATUS_ORDER: ReportStatus[] = ['received', 'review', 'field', 'resolved']
+/** A report that needs no more work: fixed, or reviewed and closed as not valid. */
+export const isClosed = (s: ReportStatus) => s === 'resolved' || s === 'invalid'
+export const INVALID_REASONS = ['Duplicate of another report', 'No problem found at the place', 'Test or spam report', 'Wrong place or not a water problem']
 
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export function makeRef(): string {

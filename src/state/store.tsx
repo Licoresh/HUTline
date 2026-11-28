@@ -76,7 +76,7 @@ function reducer(s: State, a: Action): State {
         reports: s.reports.map((r) => {
           if (r.ref !== a.ref) return r
           const next = STATUS_ORDER[STATUS_ORDER.indexOf(r.status) + 1] as ReportStatus | undefined
-          if (!next) return r
+          if (!next || r.status === 'invalid') return r
           const note = { review: 'Location and category checked.', field: 'Field check requested. No visit time has been confirmed.', resolved: 'Marked resolved.' }[next as 'review' | 'field' | 'resolved']
           return { ...r, status: next, events: [...r.events, { status: next, at: new Date().toISOString(), note }] }
         }),
@@ -185,10 +185,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       for (const r of visibleReports) for (const e of r.events) {
         notifications.push({
           id: `report:${r.ref}:${e.status}`, kind: 'report',
-          title: { received: 'Report received', review: 'Report under review', field: 'Field check requested', resolved: 'Report resolved' }[e.status],
+          title: { received: 'Report received', review: 'Report under review', field: 'Field check requested', resolved: 'Report resolved', invalid: 'Report closed' }[e.status],
           body: e.note, sub: r.location.barangayName, tag: r.ref,
-          icon: { received: 'clipboard', review: 'eye', field: 'wrench', resolved: 'checkCircle' }[e.status] as IconName,
-          tone: { received: 'info', review: 'info', field: 'warn', resolved: 'ok' }[e.status] as 'info' | 'warn' | 'ok',
+          icon: { received: 'clipboard', review: 'eye', field: 'wrench', resolved: 'checkCircle', invalid: 'close' }[e.status] as IconName,
+          tone: { received: 'info', review: 'info', field: 'warn', resolved: 'ok', invalid: 'info' }[e.status] as 'info' | 'warn' | 'ok',
           at: e.at, to: { name: 'reportDetail', ref: r.ref },
         })
       }

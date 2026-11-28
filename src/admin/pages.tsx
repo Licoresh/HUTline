@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Icon } from '../components/icons'
-import { BARANGAYS, CATEGORIES, STATUS_LABEL, STATUS_ORDER, brgyName, catLabel, phaseOf, type NoticePhase } from '../data/sample'
+import { BARANGAYS, CATEGORIES, STATUS_LABEL, STATUS_ORDER, INVALID_REASONS, brgyName, catLabel, isClosed, phaseOf, type NoticePhase } from '../data/sample'
 import { evidenceStore } from '../lib/video'
 import type { Announcement, Category, ReportStatus } from '../types'
 import { allNotices, allReports, BUILT_IN_IDS, clearActivity, loadPrefs, noticesCsv, renameSession, savePrefs, type AdminPrefs, residents, updateResident, type Resident, deleteNotice, endNotice, loadAdmin, newNoticeId, reportsCsv, resetAdminChanges, saveNotice, setReportStatus, summary, type AdminReport, type Session } from './data'
@@ -12,8 +12,9 @@ export const Link = ({ to, children, className, onNav, ...rest }: { to: string; 
 
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { dateStyle: 'medium' })
-const STATUS_TONE: Record<ReportStatus, 'info' | 'warn' | 'ok' | 'none'> = { received: 'none', review: 'info', field: 'warn', resolved: 'ok' }
-const STATUS_ICON: Record<ReportStatus, IconName> = { received: 'clock', review: 'eye', field: 'wrench', resolved: 'checkCircle' }
+const STATUS_TONE: Record<ReportStatus, 'info' | 'warn' | 'ok' | 'none'> = { received: 'none', review: 'info', field: 'warn', resolved: 'ok', invalid: 'none' }
+const STATUS_ICON: Record<ReportStatus, IconName> = { received: 'clock', review: 'eye', field: 'wrench', resolved: 'checkCircle', invalid: 'close' }
+const ALL_STATUS: ReportStatus[] = [...STATUS_ORDER, 'invalid']
 const StatusBadge = ({ s }: { s: ReportStatus }) => <Badge tone={STATUS_TONE[s]} icon={STATUS_ICON[s]}>{STATUS_LABEL[s]}</Badge>
 const catIcon = (c: Category): IconName => CATEGORIES.find((x) => x.id === c)?.icon ?? 'clipboard'
 const KIND_ICON = { interruption: 'alert', planned: 'wrench', info: 'info' } as const
@@ -27,11 +28,11 @@ const KIND_LABEL = { interruption: 'Interruption', planned: 'Planned work', info
 const ago = (iso: string) => { const d = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5); return d < 1 ? 'today' : d === 1 ? '1 day' : `${d} days` }
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }
 const NEXT: Partial<Record<ReportStatus, ReportStatus>> = { received: 'review', review: 'field', field: 'resolved' }
-const NEXT_VERB: Record<ReportStatus, string> = { received: 'Start review', review: 'Request field check', field: 'Mark resolved', resolved: 'Reopen' }
+const NEXT_VERB: Record<ReportStatus, string> = { received: 'Start review', review: 'Request field check', field: 'Mark resolved', resolved: 'Reopen', invalid: 'Reopen' }
 
 export function Dashboard({ name }: { name: string }) {
   const s = useMemo(() => summary(), [])
-  const queue = useMemo(() => allReports().filter((r) => r.status !== 'resolved').sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.submittedAt.localeCompare(b.submittedAt)).slice(0, 6), [])
+  const queue = useMemo(() => allReports().filter((r) => !isClosed(r.status)).sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.submittedAt.localeCompare(b.submittedAt)).slice(0, 6), [])
   const cards = [
     { k: 'Open reports', v: s.open, note: `of ${s.total} in total`, to: '/admin/reports?status=open', icon: 'clipboard' as const, tone: 'review' },
     { k: 'Awaiting first review', v: s.awaiting, note: s.awaiting ? 'Nobody has looked at these yet' : 'All reports have been looked at', to: '/admin/reports?status=received', icon: 'clock' as const, hot: s.awaiting > 0, tone: 'received' },
@@ -82,11 +83,11 @@ export function Dashboard({ name }: { name: string }) {
             <div className="adm-card__head"><h2><Tile icon="layers" size="sm" />Reports by status</h2></div>
             {s.total === 0 ? <Empty icon="clipboard" title="No reports yet" body="Reports submitted by residents appear here." /> : (
               <>
-                <div className="adm-bar" role="img" aria-label={STATUS_ORDER.map((x) => `${STATUS_LABEL[x]} ${s.byStatus[x] ?? 0}`).join(', ')}>
-                  {STATUS_ORDER.map((x) => (s.byStatus[x] ?? 0) > 0 && <i key={x} className={`adm-bar__seg adm-bar__seg--${x}`} style={{ width: `${((s.byStatus[x] ?? 0) / total) * 100}%` }} />)}
+                <div className="adm-bar" role="img" aria-label={ALL_STATUS.map((x) => `${STATUS_LABEL[x]} ${s.byStatus[x] ?? 0}`).join(', ')}>
+                  {ALL_STATUS.map((x) => (s.byStatus[x] ?? 0) > 0 && <i key={x} className={`adm-bar__seg adm-bar__seg--${x}`} style={{ width: `${((s.byStatus[x] ?? 0) / total) * 100}%` }} />)}
                 </div>
                 <ul className="adm-legend">
-                  {STATUS_ORDER.map((x) => <li key={x}><i className={`adm-bar__seg adm-bar__seg--${x}`} />{STATUS_LABEL[x]}<b>{s.byStatus[x] ?? 0}</b></li>)}
+                  {ALL_STATUS.map((x) => <li key={x}><i className={`adm-bar__seg adm-bar__seg--${x}`} />{STATUS_LABEL[x]}<b>{s.byStatus[x] ?? 0}</b></li>)}
                 </ul>
               </>
             )}
@@ -137,11 +138,11 @@ export function Reports({ detailRef, who }: { detailRef?: string; who: string })
   }, [list, q, cat, brgy, type])
   const count = (f: (r: AdminReport) => boolean) => base.filter(f).length
   const tabs: { id: string; label: string; n: number }[] = [
-    { id: 'all', label: 'All', n: base.length }, { id: 'open', label: 'Open', n: count((r) => r.status !== 'resolved') },
-    ...STATUS_ORDER.map((s) => ({ id: s, label: STATUS_LABEL[s], n: count((r) => r.status === s) })),
+    { id: 'all', label: 'All', n: base.length }, { id: 'open', label: 'Open', n: count((r) => !isClosed(r.status)) },
+    ...ALL_STATUS.map((s) => ({ id: s, label: s === 'invalid' ? 'Not valid' : STATUS_LABEL[s], n: count((r) => r.status === s) })),
   ]
   const rows = useMemo(() => base
-    .filter((r) => (status === 'all' ? true : status === 'open' ? r.status !== 'resolved' : r.status === status))
+    .filter((r) => (status === 'all' ? true : status === 'open' ? !isClosed(r.status) : r.status === status))
     .sort((a, b) => (sort === 'new' ? b.submittedAt.localeCompare(a.submittedAt) : sort === 'old' ? a.submittedAt.localeCompare(b.submittedAt) : STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.submittedAt.localeCompare(b.submittedAt))), [base, status, sort])
   const pages = Math.max(1, Math.ceil(rows.length / PER))
   const at = Math.min(page, pages)
@@ -186,7 +187,7 @@ export function Reports({ detailRef, who }: { detailRef?: string; who: string })
                     <td><div className="adm-cell"><Tile icon={catIcon(r.category)} /><div><Link to={`/admin/reports/${r.ref}`} className="adm-strong">{catLabel(r.category)}</Link><span className="adm-muted adm-block adm-tiny">{r.ref}{r.origin === 'community' ? ' · Public record' : ''}</span></div></div></td>
                     <td>{r.barangay}{r.sitio ? <span className="adm-muted adm-block adm-tiny">{r.sitio}</span> : null}</td>
                     <td><StatusBadge s={r.status} /></td>
-                    <td className="adm-hide-md adm-nowrap">{day(r.submittedAt)}<span className="adm-muted adm-block adm-tiny">{r.status === 'resolved' ? 'Closed' : `Waiting ${ago(r.submittedAt)}`}</span></td>
+                    <td className="adm-hide-md adm-nowrap">{day(r.submittedAt)}<span className="adm-muted adm-block adm-tiny">{isClosed(r.status) ? 'Closed' : `Waiting ${ago(r.submittedAt)}`}</span></td>
                     <td className="adm-chev"><Icon name="right" size={18} /></td>
                   </tr>
                 ))}
@@ -200,7 +201,7 @@ export function Reports({ detailRef, who }: { detailRef?: string; who: string })
                   <Tile icon={catIcon(r.category)} />
                   <span className="adm-rcard__top"><span>{catLabel(r.category)}</span><StatusBadge s={r.status} /></span>
                   <span className="adm-muted adm-tiny">{r.ref}{r.origin === 'community' ? ' · Public record' : ''}</span>
-                  <span className="adm-muted">{r.barangay}{r.sitio ? ` · ${r.sitio}` : ''} · {r.status === 'resolved' ? day(r.submittedAt) : `waiting ${ago(r.submittedAt)}`}</span>
+                  <span className="adm-muted">{r.barangay}{r.sitio ? ` · ${r.sitio}` : ''} · {isClosed(r.status) ? day(r.submittedAt) : `waiting ${ago(r.submittedAt)}`}</span>
                 </Link>
               </li>
             ))}
@@ -221,6 +222,7 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
   const [editing, setEditing] = useState(false)
   const [to, setTo] = useState<ReportStatus>(next ?? 'review')
   const [note, setNote] = useState('')
+  const [reason, setReason] = useState(INVALID_REASONS[0])
   const [err, setErr] = useState<{ status?: string; note?: string }>({})
   const [confirm, setConfirm] = useState(false)
   const [video, setVideo] = useState<string>()
@@ -230,7 +232,7 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
     if (f?.evidence?.blobKey) void evidenceStore.get(f.evidence.blobKey).then((b) => { if (b) { url = URL.createObjectURL(b); setVideo(url) } })
     return () => { if (url) URL.revokeObjectURL(url) }
   }, [f?.evidence?.blobKey])
-  useEffect(() => { setEditing(false); setTo(NEXT[r.status] ?? 'review'); setNote(''); setErr({}) }, [r.ref, r.status])
+  useEffect(() => { setEditing(false); setTo(NEXT[r.status] ?? 'review'); setNote(''); setReason(INVALID_REASONS[0]); setErr({}) }, [r.ref, r.status])
 
   const check = () => {
     const e: typeof err = {}
@@ -240,10 +242,10 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
     return !e.status && !e.note
   }
   const save = () => {
-    try { setReportStatus(r.ref, to, note, who); toast('ok', `${r.ref} is now ${STATUS_LABEL[to].toLowerCase()}.`); setConfirm(false); onChanged() }
+    try { setReportStatus(r.ref, to, to === 'invalid' ? `Closed as not valid: ${reason.toLowerCase()}. ${note.trim()}` : note, who); toast('ok', `${r.ref} is now ${STATUS_LABEL[to].toLowerCase()}.`); setConfirm(false); onChanged() }
     catch { toast('bad', 'The change could not be saved. Storage may be full or blocked.') }
   }
-  const submit = (e: FormEvent) => { e.preventDefault(); if (!check()) return; if (to === 'resolved') setConfirm(true); else save() }
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!check()) return; if (to === 'resolved' || to === 'invalid') setConfirm(true); else save() }
 
   return (
     <Panel title={r.ref} onClose={onClose}>
@@ -256,12 +258,13 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
       <section className="adm-action" aria-label="Update status">
         {!editing ? (
           <>
-            <div><b>Where this report stands</b><p className="adm-muted">{r.status === 'resolved' ? 'Closed. You can reopen it if the problem comes back.' : `Next step: ${STATUS_LABEL[NEXT[r.status]!].toLowerCase()}.`}</p></div>
-            <Btn variant="primary" onClick={() => { setEditing(true); setTo(NEXT[r.status] ?? 'review') }}>{NEXT_VERB[r.status]}</Btn>
+            <div><b>Where this report stands</b><p className="adm-muted">{r.status === 'invalid' ? 'Closed as not valid. You can reopen it if new information comes in.' : r.status === 'resolved' ? 'Closed. You can reopen it if the problem comes back.' : `Next step: ${STATUS_LABEL[NEXT[r.status]!].toLowerCase()}.`}</p></div>
+            <div className="adm-acts--wrap"><Btn variant="primary" onClick={() => { setEditing(true); setTo(NEXT[r.status] ?? 'review') }}>{NEXT_VERB[r.status]}</Btn>{!isClosed(r.status) && <Btn variant="secondary" icon="close" onClick={() => { setEditing(true); setTo('invalid') }}>Not valid</Btn>}</div>
           </>
         ) : (
           <form className="adm-form" onSubmit={submit} noValidate>
-            <Field label="Move to" error={err.status}>{(p) => <Select {...p} value={to} onChange={(e) => setTo(e.target.value as ReportStatus)}>{STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{s === r.status ? ' (current)' : ''}</option>)}</Select>}</Field>
+            <Field label="Move to" error={err.status}>{(p) => <Select {...p} value={to} onChange={(e) => setTo(e.target.value as ReportStatus)}>{ALL_STATUS.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{s === r.status ? ' (current)' : ''}</option>)}</Select>}</Field>
+            {to === 'invalid' && <Field label="Why is it not valid?" hint="The resident sees this reason.">{(p) => <Select {...p} value={reason} onChange={(e) => setReason(e.target.value)}>{INVALID_REASONS.map((x) => <option key={x} value={x}>{x}</option>)}</Select>}</Field>}
             <Field label="Note for the timeline" error={err.note} hint="Say what was checked or decided. Do not promise a visit time unless one is confirmed.">{(p) => <textarea {...p} rows={3} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} autoFocus />}</Field>
             <div className="adm-form__acts"><Btn variant="secondary" type="button" onClick={() => setEditing(false)}>Cancel</Btn><Btn variant="primary" type="submit">Save status</Btn></div>
           </form>
@@ -271,7 +274,7 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
       <section><h4 className="adm-sec">Details</h4>
         <dl className="adm-dl">
           <div><dt>Reported</dt><dd>{when(r.submittedAt)}</dd></div>
-          <div><dt>Waiting</dt><dd>{r.status === 'resolved' ? 'Closed' : ago(r.submittedAt)}</dd></div>
+          <div><dt>Waiting</dt><dd>{isClosed(r.status) ? 'Closed' : ago(r.submittedAt)}</dd></div>
           {f?.street && <div><dt>Street</dt><dd>{f.street}</dd></div>}
           {f?.landmark && <div><dt>Landmark</dt><dd>{f.landmark}</dd></div>}
           {f && <div className="adm-dl__wide"><dt>Location</dt><dd>{f.location.lat.toFixed(5)}, {f.location.lng.toFixed(5)}{f.location.gpsAccuracyM ? ` · GPS ±${f.location.gpsAccuracyM} m` : ''}</dd></div>}
@@ -292,7 +295,9 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
           {[...r.events].reverse().map((e, i) => <li key={i}><span className="adm-timeline__top"><StatusBadge s={e.status} /><time>{when(e.at)}</time></span><span>{e.note}</span></li>)}
         </ol>
       </section>
-      {confirm && <Confirm title="Mark as resolved?" confirm="Mark resolved" onClose={() => setConfirm(false)} onConfirm={save} body={<p>{r.ref} will be closed. The resident sees it as resolved with your note. You can reopen it later by choosing another status.</p>} />}
+      {confirm && (to === 'invalid'
+        ? <Confirm title="Close as not valid?" confirm="Close report" danger onClose={() => setConfirm(false)} onConfirm={save} body={<p>{r.ref} will be closed as not valid ({reason.toLowerCase()}). The resident sees the reason and your note. It no longer counts as open. You can reopen it later by choosing another status.</p>} />
+        : <Confirm title="Mark as resolved?" confirm="Mark resolved" onClose={() => setConfirm(false)} onConfirm={save} body={<p>{r.ref} will be closed. The resident sees it as resolved with your note. You can reopen it later by choosing another status.</p>} />)}
     </Panel>
   )
 }
@@ -458,7 +463,7 @@ export function Residents({ detailId, who }: { detailId?: string; who: string })
   const rows = all.filter((r) => (state === 'all' ? true : state === 'in' ? r.signedIn : !r.signedIn) && (!q.trim() || `${r.name} ${r.email} ${r.barangay}`.toLowerCase().includes(q.trim().toLowerCase())))
   const detail = detailId ? all.find((r) => r.id === detailId) : undefined
   const sent = all.reduce((n, r) => n + r.reports.length, 0)
-  const open = all.reduce((n, r) => n + r.reports.filter((x) => x.status !== 'resolved').length, 0)
+  const open = all.reduce((n, r) => n + r.reports.filter((x) => !isClosed(x.status)).length, 0)
   const stats: { k: string; v: number; n: string; icon: IconName }[] = [
     { k: 'Resident accounts', v: all.length, n: 'with a HUTline profile', icon: 'user' },
     { k: 'Signed in', v: all.filter((r) => r.signedIn).length, n: 'on this device now', icon: 'checkCircle' },

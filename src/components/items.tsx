@@ -46,6 +46,7 @@ const STATUS_UI: Record<ReportStatus, { tone: Tone; icon: IconName }> = {
   review: { tone: 'info', icon: 'eye' },
   field: { tone: 'warn', icon: 'wrench' },
   resolved: { tone: 'ok', icon: 'checkCircle' },
+  invalid: { tone: 'none', icon: 'close' },
 }
 export const ReportStatusChip = ({ status }: { status: ReportStatus }) => <StatusIndicator tone={STATUS_UI[status].tone} icon={STATUS_UI[status].icon}>{STATUS_LABEL[status]}</StatusIndicator>
 
@@ -64,10 +65,12 @@ export function ReportItem({ r, now, onOpen, selected }: { r: Report; now: numbe
         </span>
         <span className="ncard__title">{catLabel(r.category)}</span>
         <span className="ncard__meta"><Icon name="pin" size={15} /><span>{r.location.barangayName}, Iligan City</span></span>
-        <span className="rprog" role="img" aria-label={`Step ${step + 1} of 4: ${STATUS_LABEL[r.status]}`}>
-          {STATUS_ORDER.map((st, i) => <i key={st} data-on={i <= step} data-cur={i === step} />)}
-          <span className="rprog__t">{step + 1}/4 · {STATUS_LABEL[r.status]}</span>
-        </span>
+        {r.status === 'invalid'
+          ? <span className="rprog__t">{r.events[r.events.length - 1]?.note}</span>
+          : <span className="rprog" role="img" aria-label={`Step ${step + 1} of 4: ${STATUS_LABEL[r.status]}`}>
+            {STATUS_ORDER.map((st, i) => <i key={st} data-on={i <= step} data-cur={i === step} />)}
+            <span className="rprog__t">{step + 1}/4 · {STATUS_LABEL[r.status]}</span>
+          </span>}
         <span className="ncard__foot">
           <span className="rcard__chips"><span className="nitem__tag">{r.ref}</span>{hasVideo && <span className="rcard__vid"><Icon name="video" size={14} />Video</span>}</span>
           <span className="ncard__go">View details<Icon name="next" size={16} /></span>
@@ -78,7 +81,16 @@ export function ReportItem({ r, now, onOpen, selected }: { r: Report; now: numbe
 }
 
 export function ReportTimeline({ r }: { r: Report }) {
-  const cur = STATUS_ORDER.indexOf(r.status)
+  const closed = r.status === 'invalid' ? r.events[r.events.length - 1] : undefined
+  const cur = closed ? Math.max(0, ...r.events.map((e) => STATUS_ORDER.indexOf(e.status))) : STATUS_ORDER.indexOf(r.status)
+  if (closed) return (
+    <ol className="timeline" aria-label="Report progress">
+      {r.events.filter((e) => e.status !== 'invalid').map((e) => (
+        <li key={e.status + e.at} data-done="true"><span className="timeline__dot" aria-hidden="true"><Icon name="check" size={14} strokeWidth={2.5} /></span><div><p className="timeline__title">{STATUS_LABEL[e.status]}</p><p className="timeline__note">{e.note}<br /><span className="meta num">{relDayTime(e.at, Date.now())}</span></p></div></li>
+      ))}
+      <li data-done="true" data-current="true"><span className="timeline__dot" aria-hidden="true"><Icon name="close" size={14} strokeWidth={2.5} /></span><div><p className="timeline__title">{STATUS_LABEL.invalid}<span className="meta"> · current</span></p><p className="timeline__note">{closed.note}<br /><span className="meta num">{relDayTime(closed.at, Date.now())}</span></p></div></li>
+    </ol>
+  )
   return (
     <ol className="timeline" aria-label="Report progress">
       {STATUS_ORDER.map((st, i) => {

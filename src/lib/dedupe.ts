@@ -1,5 +1,5 @@
-import type { Announcement, Category, LocationRecord, PublicReport, Report } from '../types'
-import { ANNOUNCEMENTS, noticesFor, phaseOf } from '../data/sample'
+import type { Announcement, Category, LocationRecord, PublicReport, Report, ReportStatus } from '../types'
+import { ANNOUNCEMENTS, isClosed, noticesFor, phaseOf } from '../data/sample'
 
 /**
  * Duplicate detection for new reports. A report is a duplicate when it would tell the water service nothing new:
@@ -41,7 +41,7 @@ export function coveringNotice(category: Category, barangayPsgc: string, now: nu
 
 type Other = { category: Category; status: string; location: Pick<LocationRecord, 'lng' | 'lat' | 'barangayPsgc'>; sitio?: string }
 function samePlace(category: Category, mine: { location: LocationRecord; sitio?: string }, other: Other): number | null {
-  if (other.category !== category || other.status === 'resolved') return null
+  if (other.category !== category || isClosed(other.status as ReportStatus)) return null
   const d = metersBetween(mine.location, other.location)
   if (AREA_WIDE.has(category)) {
     if (other.location.barangayPsgc !== mine.location.barangayPsgc) return null
@@ -60,7 +60,7 @@ export function areaDuplicate(
   if (!AREA_WIDE.has(category)) return null
   const notice = coveringNotice(category, psgc, o.now)
   if (notice) return { kind: 'notice', notice }
-  const open = <T extends { category: Category; status: string; location: { barangayPsgc: string } }>(l: T[]) => l.find((r) => r.category === category && r.status !== 'resolved' && r.location.barangayPsgc === psgc)
+  const open = <T extends { category: Category; status: string; location: { barangayPsgc: string } }>(l: T[]) => l.find((r) => r.category === category && !isClosed(r.status as ReportStatus) && r.location.barangayPsgc === psgc)
   const mine = open(o.mine)
   if (mine) return { kind: 'mine', report: mine, distanceM: 0 }
   const community = open(o.community)
@@ -70,7 +70,7 @@ export function areaDuplicate(
 
 /** Open reports of one kind (or any) in a barangay. For "has anyone reported this?" */
 export function openReportsIn(psgc: string, category: Category | undefined, o: { mine: Report[]; community: PublicReport[] }) {
-  const ok = (r: { category: Category; status: string; location: { barangayPsgc: string } }) => r.location.barangayPsgc === psgc && r.status !== 'resolved' && (!category || r.category === category)
+  const ok = (r: { category: Category; status: string; location: { barangayPsgc: string } }) => r.location.barangayPsgc === psgc && !isClosed(r.status as ReportStatus) && (!category || r.category === category)
   return { mine: o.mine.filter(ok), community: o.community.filter(ok) }
 }
 

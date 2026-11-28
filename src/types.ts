@@ -29,7 +29,7 @@ export interface LocationRecord {
 }
 
 export type Category = 'leak' | 'no-water' | 'low-pressure' | 'quality' | 'other'
-export type ReportStatus = 'received' | 'review' | 'field' | 'resolved'
+export type ReportStatus = 'received' | 'review' | 'field' | 'resolved' | 'invalid'
 export interface ReportEvent { status: ReportStatus; at: string; note: string }
 export type EvidenceKind = 'recorded' | 'uploaded' | 'sample' | 'none'
 export type SkipReason = 'unsafe' | 'no-camera' | 'not-suitable' | 'other'

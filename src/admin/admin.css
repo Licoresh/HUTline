@@ -668,3 +668,10 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
   .adm .adm-tabs button[aria-pressed='true'], .adm .adm-tabs button[aria-pressed='true']:hover { background: color-mix(in srgb, var(--c-teal-600) 14%, var(--c-surface)); color: var(--c-teal-700); box-shadow: inset 0 -3px 0 var(--c-teal-600); }
 }
 @media (min-width: 1100px) { .adm .adm-tabs { display: inline-flex; width: fit-content; max-width: 100%; align-self: flex-start; } }
+
+[data-s='invalid'] { --tone: #6b7f93; } .adm-bar__seg--invalid { background: #6b7f93; }
+
+/* seven status tabs (All, Open and five statuses) */
+.adm-tabs:has(> :nth-child(7)) { grid-template-columns: repeat(12, minmax(0, 1fr)) !important; }
+.adm-tabs:has(> :nth-child(7)) > * { grid-column: span 3; } .adm-tabs:has(> :nth-child(7)) > :nth-child(n+5) { grid-column: span 4; }
+@media (min-width: 1100px) { .adm .adm-tabs:has(> :nth-child(7)) { display: inline-flex; } .adm .adm-tabs:has(> :nth-child(7)) > * { grid-column: auto; } }

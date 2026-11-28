@@ -1,4 +1,4 @@
-import { ANNOUNCEMENTS, BARANGAYS, COMMUNITY_REPORTS, FOCUS_PSGC, SEED_REPORTS, brgyName, phaseOf } from '../data/sample'
+import { ANNOUNCEMENTS, BARANGAYS, COMMUNITY_REPORTS, FOCUS_PSGC, SEED_REPORTS, brgyName, phaseOf, isClosed } from '../data/sample'
 import type { Announcement, Category, Lang, PublicReport, Report, ReportEvent, ReportStatus } from '../types'
 
 /**
@@ -141,7 +141,7 @@ export function resetAdminChanges(who: string) {
 /* ---------- dashboard numbers (all from the records above) ---------- */
 export function summary(now = Date.now()) {
   const reports = allReports()
-  const open = reports.filter((r) => r.status !== 'resolved')
+  const open = reports.filter((r) => !isClosed(r.status))
   const count = <K extends string>(list: AdminReport[], key: (r: AdminReport) => K) => list.reduce<Record<string, number>>((m, r) => { m[key(r)] = (m[key(r)] ?? 0) + 1; return m }, {})
   const notices = allNotices()
   return {
@@ -149,7 +149,8 @@ export function summary(now = Date.now()) {
     open: open.length,
     awaiting: reports.filter((r) => r.status === 'received').length,
     field: reports.filter((r) => r.status === 'field').length,
-    resolved: reports.length - open.length,
+    resolved: reports.filter((r) => r.status === 'resolved').length,
+    invalid: reports.filter((r) => r.status === 'invalid').length,
     byStatus: count(reports, (r) => r.status) as Record<ReportStatus, number>,
     byCategory: count(open, (r) => r.category) as Record<Category, number>,
     byBarangay: Object.entries(count(open, (r) => r.psgc)).map(([psgc, n]) => ({ psgc, name: brgyName(psgc), n })).sort((a, b) => b.n - a.n),
@@ -240,5 +241,5 @@ export function seenRefs(): string[] { try { return JSON.parse(localStorage.getI
 export function markSeen(refs: string[]) { try { localStorage.setItem(SEEN_KEY, JSON.stringify([...new Set([...seenRefs(), ...refs])])) } catch { /* ignore */ } }
 export function notifications(): { report: AdminReport; unread: boolean }[] {
   const seen = new Set(seenRefs())
-  return allReports().filter((r) => r.status !== 'resolved').map((report) => ({ report, unread: !seen.has(report.ref) }))
+  return allReports().filter((r) => !isClosed(r.status)).map((report) => ({ report, unread: !seen.has(report.ref) }))
 }

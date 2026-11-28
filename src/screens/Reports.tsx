@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Report, ReportStatus } from '../types'
-import { catLabel } from '../data/sample'
+import { catLabel, isClosed } from '../data/sample'
 import { fmtAgo, fmtDayTime, relDay } from '../lib/time'
 import { fmtClock } from '../lib/video'
 import { useApp, type AppNotification } from '../state/store'
@@ -20,7 +20,7 @@ const STEPS: { id: ReportStatus; label: string; icon: IconName }[] = [
   { id: 'field', label: 'Field check', icon: 'wrench' },
   { id: 'resolved', label: 'Resolved', icon: 'checkCircle' },
 ]
-const TONE: Record<ReportStatus, 'info' | 'warn' | 'ok'> = { received: 'info', review: 'info', field: 'warn', resolved: 'ok' }
+const TONE: Record<ReportStatus, 'info' | 'warn' | 'ok'> = { received: 'info', review: 'info', field: 'warn', resolved: 'ok', invalid: 'info' }
 
 function Stepper({ status }: { status: ReportStatus }) {
   const cur = STEPS.findIndex((x) => x.id === status)
@@ -55,7 +55,7 @@ export function ReportDetailBody({ r, actions }: { r: Report; actions?: boolean 
         <h2 className="nhero__title">{catLabel(r.category)}</h2>
         <p className="nhero__when"><Icon name="pin" size={16} />{loc.barangayName}, Iligan City</p>
         <p className="nhero__when"><Icon name="clock" size={16} />Submitted {fmtDayTime(r.submittedAt)}</p>
-        <Stepper status={r.status} />
+        {r.status === 'invalid' ? <p className="secondary" style={{ marginTop: 'var(--s-3)' }}>A reviewer checked this report and closed it as not valid. The activity below says why.</p> : <Stepper status={r.status} />}
       </header>
 
       <section aria-labelledby="d-sum">
@@ -101,7 +101,7 @@ export function ReportDetailBody({ r, actions }: { r: Report; actions?: boolean 
         <div className="panelcard"><ReportTimeline r={r} /></div>
       </section>
 
-      {r.status !== 'resolved' && (
+      {!isClosed(r.status) && (
         <details className="lvp__tech">
           <summary>Testing tools</summary>
           <p className="meta" style={{ margin: '8px 0' }}>Moves this report to its next status so you can follow the full tracking flow.</p>
@@ -123,15 +123,15 @@ export function Reports() {
   const split = layout === 'expanded'
   const guest = s.user !== 'resident'
   const sorted = visibleReports.slice().sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
-  const open = sorted.filter((r) => r.status !== 'resolved')
-  const done = sorted.filter((r) => r.status === 'resolved')
+  const open = sorted.filter((r) => !isClosed(r.status))
+  const done = sorted.filter((r) => isClosed(r.status))
   const shown = filter === 'open' ? open : filter === 'done' ? done : sorted
   const current = split ? shown.find((r) => r.ref === sel) ?? shown[0] : undefined
   const withVideo = sorted.filter((r) => r.evidence && r.evidence.kind !== 'none').length
   const tiles: { id: RFilter; label: string; n: number; icon: IconName; tone: 'info' | 'warn' | 'none' }[] = [
     { id: 'all', label: 'All', n: sorted.length, icon: 'list', tone: 'info' },
     { id: 'open', label: 'In progress', n: open.length, icon: 'clock', tone: 'warn' },
-    { id: 'done', label: 'Resolved', n: done.length, icon: 'checkCircle', tone: 'none' },
+    { id: 'done', label: 'Closed', n: done.length, icon: 'checkCircle', tone: 'none' },
   ]
   const list = (
     <div className="stack-4">
