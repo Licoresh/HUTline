@@ -853,3 +853,9 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 }
 .adm-sch__times input::-webkit-calendar-picker-indicator { margin: 0; padding: 2px; cursor: pointer; }
 @media (max-width: 767px) { .adm-sch__times input { padding: 0 8px; font-size: 0.9375rem; } .adm-sch__times input::-webkit-calendar-picker-indicator { display: none; } .adm-sch__times { gap: 6px; } }
+
+/* day picker: a clear outline and dividers, square cells, rounded only at the two outer ends */
+.adm-sch__dow { --edge: color-mix(in srgb, var(--c-teal-700) 45%, var(--c-surface)); padding: 0; gap: 0; background: var(--c-surface); border: 1.5px solid var(--edge); border-radius: 12px; overflow: hidden; }
+.adm-sch__dow button { border-radius: 0; background: var(--c-surface); min-height: 44px; }
+.adm-sch__dow button + button { border-left: 1.5px solid var(--edge); }
+.adm-sch__dow button[aria-pressed='true'] { background: color-mix(in srgb, var(--c-teal-600) 22%, var(--c-surface)); color: var(--c-teal-700); box-shadow: inset 0 -3px 0 var(--c-teal-600); }
