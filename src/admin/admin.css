@@ -765,3 +765,16 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 .adm-bell__row i { margin-top: 6px; }
 .adm-bell__none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px; color: var(--c-text-2); text-align: center; }
 .adm-bell__none svg { color: var(--c-teal-600); }
+
+/* search with a magnifying glass */
+.adm-top__search { position: relative; }
+.adm-top__search > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--c-teal-700); pointer-events: none; }
+.adm-top__search input { padding-left: 44px; }
+
+/* notification tabs: a flush band across the panel, no inset rounded ends */
+.adm-bell__tabs { margin: 0; padding: 0; gap: 0; border-radius: 0; border-top: 1px solid var(--c-line-strong); background: none; }
+.adm-bell__tabs button { border-radius: 0; }
+.adm-bell__tabs button + button { border-left: 1px solid var(--c-line-strong); }
+.adm-bell__head { padding-bottom: 12px; }
+.adm-bell__pop ul { border-top: 1px solid var(--c-line-strong); }
+.adm-bell__tabs button[aria-pressed='true'] { box-shadow: inset 0 -3px 0 var(--c-teal-600); }

@@ -130,7 +130,7 @@ function TopSearch() {
   const [v, setV] = useState('')
   return (
     <form className="adm-top__search" role="search" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { nav(`/admin/reports?q=${encodeURIComponent(v.trim())}`); setV('') } }}>
-      <input type="search" value={v} onChange={(e) => setV(e.target.value)} placeholder="Find a report" aria-label="Find a report" />
+      <Icon name="search" size={20} /><input type="search" value={v} onChange={(e) => setV(e.target.value)} placeholder="Find a report" aria-label="Find a report" />
     </form>
   )
 }
