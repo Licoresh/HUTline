@@ -451,7 +451,7 @@ function NoticeForm({ initial, who, onClose, onSaved }: { initial: Announcement 
           <label className={`adm-areaopt${city ? ' is-on' : ''}`}><input type="checkbox" checked={city} onChange={(e) => setCity(e.target.checked)} /><span className="adm-areaopt__box" aria-hidden="true"><Icon name="check" size={14} /></span><span><b>Whole city</b><small>Every barangay sees this notice</small></span></label>
           {!city && (
             <>
-              <input className="adm-areasearch" type="search" value={bq} onChange={(e) => setBq(e.target.value)} placeholder="Search barangay" aria-label="Search barangay" />
+              <div className="adm-searchbox"><Icon name="search" size={20} /><input className="adm-areasearch" type="search" value={bq} onChange={(e) => setBq(e.target.value)} placeholder="Search barangay" aria-label="Search barangay" /></div>
               <div className="adm-chips" role="group" aria-label="Barangays">
                 {sorted.filter((b) => b.name.toLowerCase().includes(bq.trim().toLowerCase())).map((b) => { const on = areas.includes(b.psgc); return <label key={b.psgc} className={`adm-chip${on ? ' is-on' : ''}`}><input type="checkbox" checked={on} onChange={() => setAreas(on ? areas.filter((x) => x !== b.psgc) : [...areas, b.psgc])} />{b.name}</label> })}
               </div>
