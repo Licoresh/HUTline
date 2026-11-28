@@ -883,3 +883,17 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 .adm .adm-snav .adm-snav__item:hover { background: var(--c-aqua-050); }
 .adm .adm-snav .adm-snav__item[aria-current='page'], .adm .adm-snav .adm-snav__item[aria-current='page']:hover { background: color-mix(in srgb, var(--c-teal-600) 14%, var(--c-surface)); }
 .adm .adm-snav .adm-snav__item::before, .adm .adm-snav .adm-snav__item::after { display: none !important; }
+
+/* desktop: the buttons and controls in the page content are a step bigger */
+@media (min-width: 1100px) {
+  .adm-content .adm-btn { min-height: 54px; padding-inline: 28px; font-size: 1.0625rem; gap: 10px; }
+  .adm-content .adm-btn svg { width: 22px; height: 22px; }
+  .adm-content .adm-acts .adm-iconbtn { width: 48px; height: 44px; min-height: 44px; }
+  .adm-content .adm-acts .adm-iconbtn svg { width: 22px; height: 22px; }
+  .adm-content .adm-tabs button { min-height: 54px; padding-inline: 26px; font-size: 1.0625rem; }
+  .adm-content .adm-select2, .adm-content .adm-field input:not([type='checkbox']), .adm-content .adm-field textarea, .adm-content .adm-sch__times input { min-height: 54px; font-size: 1.0625rem; }
+  .adm-content .adm-rcard__acts .adm-acts .adm-btn { min-height: 48px; }
+  .adm-content .adm-acts .adm-btn { min-height: 44px; }
+  .adm-content .adm-sch__dow button, .adm-content .adm-sch__tabs button { min-height: 54px; font-size: 1rem; }
+  .adm-content .adm-pager .adm-btn { min-height: 50px; padding-inline: 22px; }
+}
