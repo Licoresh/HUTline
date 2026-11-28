@@ -27,7 +27,7 @@ const KIND_LABEL = { interruption: 'Interruption', planned: 'Planned work', info
 
 /* ================= Dashboard ================= */
 const ago = (iso: string) => { const d = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5); return d < 1 ? 'today' : d === 1 ? '1 day' : `${d} days` }
-const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }
+const greeting = () => 'Good day'
 const NEXT: Partial<Record<ReportStatus, ReportStatus>> = { received: 'review', review: 'field', field: 'resolved' }
 const NEXT_VERB: Record<ReportStatus, string> = { received: 'Start review', review: 'Request field check', field: 'Mark resolved', resolved: 'Reopen', invalid: 'Reopen' }
 

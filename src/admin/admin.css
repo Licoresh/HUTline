@@ -721,3 +721,13 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 @media (max-width: 767px) { .adm-filters--two { grid-template-columns: 1fr; } }
 @media (min-width: 560px) { .adm .adm-filters.adm-filters--two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 240px); gap: 12px; } }
 .adm .adm-filters.adm-filters--two > * { grid-column: auto !important; }
+
+/* hero greeting: the name stays on the same line as "Good morning," when there is room */
+.adm-hero .pulse__status { max-width: none; text-wrap: nowrap; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .adm-hero .pulse__status { text-wrap: balance; white-space: normal; } }
+
+/* desktop: everything a step larger */
+@media (min-width: 1100px) {
+  html:has(.adm) { font-size: 112.5%; }
+  .adm-content { max-width: 1440px; }
+}
