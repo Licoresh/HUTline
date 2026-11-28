@@ -549,3 +549,11 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
   .adm-pagehead__lead p { grid-column: 1 / -1; margin: 0; font-size: 0.875rem; line-height: 1.45; }
   .adm-pagehead__lead .adm-tile { grid-row: 1; }
 }
+
+/* smaller button sections */
+.adm-acts .adm-btn, .adm-acts .adm-iconbtn { min-height: 32px; font-size: 0.8125rem; padding-inline: 10px; gap: 6px; }
+.adm-acts .adm-iconbtn { min-width: 34px; }
+.adm-acts svg { width: 16px; height: 16px; }
+.adm-panel__foot .adm-btn, .adm-form__acts .adm-btn, .adm-acts--wrap .adm-btn { min-height: 38px; font-size: 0.875rem; padding-inline: 14px; }
+.adm-panel__foot, .adm-form__acts { padding-block: 10px; }
+.adm-rcard__acts { margin-top: 6px; }
