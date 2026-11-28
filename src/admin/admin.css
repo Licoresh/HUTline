@@ -731,3 +731,16 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
   html:has(.adm) { font-size: 112.5%; }
   .adm-content { max-width: 1440px; }
 }
+
+/* sidebar: hover and active fill the whole row edge to edge, with an accent bar, not a floating box */
+.adm .adm-side, .adm.adm--rail .adm-side { padding-inline: 0; align-items: stretch; }
+.adm .adm-side__brand { padding-inline: 22px; } .adm .adm-side__foot { padding-inline: 0; }
+.adm .adm-side__nav { gap: 2px; }
+.adm .adm-nav, .adm--rail .adm-nav, .adm .adm-side__foot .adm-nav { width: 100%; border-radius: 0; padding-inline: 22px; box-shadow: none; position: relative; }
+.adm--rail .adm-nav { padding-inline: 0; } 
+@media (max-width: 1023px) { .adm .adm-nav { padding-inline: 0; } .adm .adm-side__brand { padding-inline: 0; align-items: center; } }
+.adm .adm-nav:hover { background: var(--c-aqua-050); }
+.adm .adm-nav[aria-current='page'], .adm .adm-nav[aria-current='page']:hover { background: color-mix(in srgb, var(--c-teal-600) 14%, var(--c-surface)); box-shadow: inset 4px 0 0 var(--c-teal-600); }
+.adm--rail .adm-side__foot, .adm--rail .adm-collapse { width: 100%; }
+@media (max-width: 1023px) { .adm .adm-nav > span:not(.adm-tile) { overflow-wrap: normal; word-break: normal; font-size: 0.6875rem; } }
+.adm--rail .adm-nav > span:not(.adm-tile) { overflow-wrap: normal; word-break: normal; font-size: 0.6875rem; }
