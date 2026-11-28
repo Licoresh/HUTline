@@ -164,13 +164,13 @@ export function Reports({ detailRef, who }: { detailRef?: string; who: string })
           {tabs.map((tb) => <button key={tb.id} aria-pressed={status === tb.id} onClick={() => { setStatus(tb.id); setPage(1) }}>{tb.label}<span>{tb.n}</span></button>)}
         </div>
         <div className="adm-filters" role="search">
-          <Field label="Search">{(p) => <input {...p} type="search" value={q} placeholder="Reference, barangay or words" onChange={(e) => { setQ(e.target.value); setPage(1) }} />}</Field>
+          <Field label="Search" icon="search">{(p) => <input {...p} type="search" value={q} placeholder="Reference, barangay or words" onChange={(e) => { setQ(e.target.value); setPage(1) }} />}</Field>
           <Btn variant="secondary" icon="tune" className="adm-filters__toggle" aria-expanded={fOpen} onClick={() => setFOpen((o) => !o)}>{fOpen ? 'Hide filters' : `More filters${extra ? ` (${extra})` : ''}`}</Btn>
           <div className="adm-filters__more" data-open={fOpen}>
-            <Field label="Problem">{(p) => <Select {...p} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1) }}><option value="all">All problems</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>}</Field>
-            <Field label="Barangay">{(p) => <Select {...p} value={brgy} onChange={(e) => { setBrgy(e.target.value); setPage(1) }}><option value="all">All barangays</option>{withBrgy.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</Select>}</Field>
-            <Field label="Record type" hint={undefined}>{(p) => <Select {...p} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}><option value="all">All records</option><option value="resident">Full reports</option><option value="community">Public records</option></Select>}</Field>
-            <Field label="Sort by">{(p) => <Select {...p} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="status">Urgent first</option><option value="new">Newest first</option><option value="old">Oldest first</option></Select>}</Field>
+            <Field label="Problem" icon="drop">{(p) => <Select {...p} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1) }}><option value="all">All problems</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>}</Field>
+            <Field label="Barangay" icon="pin">{(p) => <Select {...p} value={brgy} onChange={(e) => { setBrgy(e.target.value); setPage(1) }}><option value="all">All barangays</option>{withBrgy.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</Select>}</Field>
+            <Field label="Record type" icon="clipboard" hint={undefined}>{(p) => <Select {...p} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}><option value="all">All records</option><option value="resident">Full reports</option><option value="community">Public records</option></Select>}</Field>
+            <Field label="Sort by" icon="list">{(p) => <Select {...p} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="status">Urgent first</option><option value="new">Newest first</option><option value="old">Oldest first</option></Select>}</Field>
           </div>
           {filtered && <Btn variant="secondary" onClick={reset} className="adm-filters__clear">Clear all</Btn>}
         </div>
@@ -265,9 +265,9 @@ function ReportDetail({ r, who, onClose, onChanged }: { r: AdminReport; who: str
           </>
         ) : (
           <form className="adm-form" onSubmit={submit} noValidate>
-            <Field label="Move to" error={err.status}>{(p) => <Select {...p} value={to} onChange={(e) => setTo(e.target.value as ReportStatus)}>{ALL_STATUS.filter((s) => s !== 'invalid' || r.status === 'field' || r.status === 'invalid').map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{s === r.status ? ' (current)' : ''}</option>)}</Select>}</Field>
-            {to === 'invalid' && <Field label="Why is it not valid?" hint="The resident sees this reason.">{(p) => <Select {...p} value={reason} onChange={(e) => setReason(e.target.value)}>{INVALID_REASONS.map((x) => <option key={x} value={x}>{x}</option>)}</Select>}</Field>}
-            <Field label="Note for the timeline" error={err.note} hint="Say what was checked or decided. Do not promise a visit time unless one is confirmed.">{(p) => <textarea {...p} rows={3} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} autoFocus />}</Field>
+            <Field label="Move to" icon="tune" error={err.status}>{(p) => <Select {...p} value={to} onChange={(e) => setTo(e.target.value as ReportStatus)}>{ALL_STATUS.filter((s) => s !== 'invalid' || r.status === 'field' || r.status === 'invalid').map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{s === r.status ? ' (current)' : ''}</option>)}</Select>}</Field>
+            {to === 'invalid' && <Field label="Why is it not valid?" icon="alert" hint="The resident sees this reason.">{(p) => <Select {...p} value={reason} onChange={(e) => setReason(e.target.value)}>{INVALID_REASONS.map((x) => <option key={x} value={x}>{x}</option>)}</Select>}</Field>}
+            <Field label="Note for the timeline" icon="edit" error={err.note} hint="Say what was checked or decided. Do not promise a visit time unless one is confirmed.">{(p) => <textarea {...p} rows={3} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} autoFocus />}</Field>
             <div className="adm-form__acts"><Btn variant="secondary" type="button" onClick={() => setEditing(false)}>Cancel</Btn><Btn variant="primary" type="submit">Save status</Btn></div>
           </form>
         )}
@@ -443,11 +443,11 @@ function NoticeForm({ initial, who, onClose, onSaved }: { initial: Announcement 
     <Panel title={initial ? 'Edit notice' : 'New notice'} onClose={onClose} footer={<><Btn variant="secondary" onClick={onClose}>Cancel</Btn><Btn variant="primary" busy={busy} type="submit" form="notice-form">{initial ? 'Save changes' : 'Publish notice'}</Btn></>}>
       <form id="notice-form" className="adm-form" onSubmit={submit} noValidate>
         {errs.form && <ErrorBox text={errs.form} />}
-        <Field label="Type">{(p) => <Select {...p} value={kind} onChange={(e) => setKind(e.target.value as Announcement['kind'])}><option value="interruption">Interruption: supply is cut</option><option value="planned">Planned work</option><option value="info">Information</option></Select>}</Field>
-        <Field label="Title" error={errs.title}>{(p) => <input {...p} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />}</Field>
-        <Field label="Details" error={errs.body} hint="Plain words. Only state a restoration time if one is confirmed.">{(p) => <textarea {...p} rows={4} maxLength={600} value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
+        <Field label="Type" icon="bell">{(p) => <Select {...p} value={kind} onChange={(e) => setKind(e.target.value as Announcement['kind'])}><option value="interruption">Interruption: supply is cut</option><option value="planned">Planned work</option><option value="info">Information</option></Select>}</Field>
+        <Field label="Title" icon="edit" error={errs.title}>{(p) => <input {...p} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />}</Field>
+        <Field label="Details" icon="chat" error={errs.body} hint="Plain words. Only state a restoration time if one is confirmed.">{(p) => <textarea {...p} rows={4} maxLength={600} value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
         <fieldset className="adm-fieldset">
-          <legend>Areas covered</legend>
+          <legend className="adm-field__label"><Icon name="pin" size={18} />Areas covered</legend>
           <label className={`adm-areaopt${city ? ' is-on' : ''}`}><input type="checkbox" checked={city} onChange={(e) => setCity(e.target.checked)} /><span className="adm-areaopt__box" aria-hidden="true"><Icon name="check" size={14} /></span><span><b>Whole city</b><small>Every barangay sees this notice</small></span></label>
           {!city && (
             <>
@@ -461,10 +461,10 @@ function NoticeForm({ initial, who, onClose, onSaved }: { initial: Announcement 
           )}
         </fieldset>
         <div className="adm-form__row">
-          <Field label="Starts" error={errs.starts}>{(p) => <input {...p} type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} />}</Field>
-          <Field label="Ends (optional)" error={errs.ends}>{(p) => <input {...p} type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} />}</Field>
+          <Field label="Starts" icon="calendar" error={errs.starts}>{(p) => <input {...p} type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} />}</Field>
+          <Field label="Ends (optional)" icon="calendar" error={errs.ends}>{(p) => <input {...p} type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} />}</Field>
         </div>
-        <Field label="Restoration time (optional)" error={errs.restore} hint="Fill in only when the service states one. Residents see it as the promised time.">{(p) => <input {...p} type="datetime-local" value={restore} onChange={(e) => setRestore(e.target.value)} />}</Field>
+        <Field label="Restoration time (optional)" icon="clock" error={errs.restore} hint="Fill in only when the service states one. Residents see it as the promised time.">{(p) => <input {...p} type="datetime-local" value={restore} onChange={(e) => setRestore(e.target.value)} />}</Field>
       </form>
     </Panel>
   )
@@ -495,7 +495,7 @@ export function Residents({ detailId, who }: { detailId?: string; who: string })
         {stats.map((c) => <div key={c.k} className="adm-stat"><span className="adm-stat__top"><Tile icon={c.icon} size="sm" />{c.k}</span><b>{c.v}</b><span className="adm-stat__n">{c.n}</span></div>)}
       </div>
       <div className="adm-toolbar">
-        <div className="adm-filters adm-filters--two" role="search"><Field label="Search">{(f) => <input {...f} type="search" value={q} placeholder="Name or e-mail" onChange={(e) => setQ(e.target.value)} />}</Field><Field label="Barangay">{(f) => <Select {...f} value={brgy} onChange={(e) => setBrgy(e.target.value)}><option value="all">All barangays</option>{[...BARANGAYS].sort((x, y) => x.name.localeCompare(y.name)).map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</Select>}</Field></div>
+        <div className="adm-filters adm-filters--two" role="search"><Field label="Search" icon="search">{(f) => <input {...f} type="search" value={q} placeholder="Name or e-mail" onChange={(e) => setQ(e.target.value)} />}</Field><Field label="Barangay" icon="pin">{(f) => <Select {...f} value={brgy} onChange={(e) => setBrgy(e.target.value)}><option value="all">All barangays</option>{[...BARANGAYS].sort((x, y) => x.name.localeCompare(y.name)).map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</Select>}</Field></div>
       </div>
       {rows.length === 0 ? <Empty icon="user" title="No residents match" body="Try a different search or filter." action={<Btn onClick={() => { setQ(''); setBrgy('all') }}>Clear</Btn>} /> : (
         <>
@@ -556,7 +556,7 @@ function ResidentDetail({ r, who, onClose, onChanged }: { r: Resident; who: stri
       </section>
       <section className="adm-action" aria-label="Manage resident">
         <form className="adm-form" onSubmit={(e) => { e.preventDefault(); if (psgc === r.psgc) return; updateResident(r.id, { areaPsgc: psgc }, who, `Changed barangay to ${brgyName(psgc)}`); done(`Barangay changed to ${brgyName(psgc)}.`) }}>
-          <Field label="Barangay" hint="Notices and schedules in the resident app follow this.">{(f) => <Select {...f} value={psgc} onChange={(e) => setPsgc(e.target.value)}>{sorted.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</Select>}</Field>
+          <Field label="Barangay" icon="pin" hint="Notices and schedules in the resident app follow this.">{(f) => <Select {...f} value={psgc} onChange={(e) => setPsgc(e.target.value)}>{sorted.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</Select>}</Field>
           <div className="adm-form__acts"><Btn variant="primary" type="submit" disabled={psgc === r.psgc}>Save barangay</Btn></div>
         </form>
         <div className="adm-acts adm-acts--wrap">
@@ -641,7 +641,7 @@ export function Settings({ section, session, rail, onRail, onSession, onSignOut 
             <header><h2>Profile</h2><p>The name shown on changes you make.</p></header>
             <div className="adm-sset__who"><span className="adm-avatar adm-avatar--lg">{initials(session.name)}</span><div><b>{session.name}</b><p className="adm-muted">Admin · signed in {when(session.at)}</p></div></div>
             <form className="adm-form" onSubmit={(e) => { e.preventDefault(); if (name.trim().length < 2) return setNameErr('Enter at least 2 characters.'); setNameErr(undefined); const s = renameSession(name); if (s) { onSession(s); toast('ok', 'Display name saved.') } }} noValidate>
-              <Field label="Display name" error={nameErr} hint="Used in the activity list and on report status changes.">{(f) => <input {...f} value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} />}</Field>
+              <Field label="Display name" icon="user" error={nameErr} hint="Used in the activity list and on report status changes.">{(f) => <input {...f} value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} />}</Field>
               <div className="adm-form__acts"><Btn variant="primary" type="submit" disabled={name.trim() === session.name}>Save name</Btn></div>
             </form>
           </section>

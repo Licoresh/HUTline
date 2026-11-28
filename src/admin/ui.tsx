@@ -18,12 +18,12 @@ export const IconBtn = ({ icon, label, danger, ...r }: ButtonHTMLAttributes<HTML
 export const Tile = ({ icon, size, on }: { icon: IconName; size?: 'sm' | 'lg'; on?: boolean }) => <span className={`adm-tile${size ? ` adm-tile--${size}` : ''}${on ? ' adm-tile--on' : ''}`} aria-hidden="true"><Icon name={icon} size={size === 'lg' ? 24 : size === 'sm' ? 18 : 20} /></span>
 
 /* ---- form field ---- */
-export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: (p: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) => ReactNode }) {
+export function Field({ label, hint, error, icon, children }: { label: string; hint?: string; error?: string; icon?: IconName; children: (p: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) => ReactNode }) {
   const id = useId()
   const d = error || hint ? `${id}-d` : undefined
   return (
     <div className="adm-field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={icon ? 'adm-field__label' : undefined}>{icon && <Icon name={icon} size={18} />}{label}</label>
       {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': d })}
       {(error || hint) && <p id={d} className={error ? 'adm-field__err' : 'adm-field__hint'} role={error ? 'alert' : undefined}>{error ?? hint}</p>}
     </div>

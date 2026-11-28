@@ -780,3 +780,14 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 .adm-bell__tabs button[aria-pressed='true'] { box-shadow: inset 0 -3px 0 var(--c-teal-600); }
 .adm-searchbox { position: relative; } .adm-searchbox > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--c-teal-700); pointer-events: none; }
 .adm .adm-searchbox .adm-areasearch { padding-left: 44px; }
+
+/* fields with a leading icon */
+.adm-fieldbox { position: relative; }
+.adm-fieldbox > svg { position: absolute; left: 14px; top: 23px; transform: translateY(-50%); color: var(--c-teal-700); pointer-events: none; z-index: 1; }
+.adm .adm-fieldbox input:not([type='checkbox']), .adm .adm-fieldbox textarea, .adm .adm-fieldbox .adm-select2 { padding-left: 44px; }
+@media (max-width: 767px) { .adm-fieldbox > svg { top: 24px; } }
+
+/* field icons sit beside the label text, not inside the input */
+.adm .adm-fieldbox input:not([type='checkbox']), .adm .adm-fieldbox textarea, .adm .adm-fieldbox .adm-select2 { padding-left: var(--s-4); }
+.adm-field__label { display: inline-flex; align-items: center; gap: 8px; }
+.adm-field__label svg { color: var(--c-teal-700); flex: none; }

@@ -51,8 +51,8 @@ function Gate({ onIn }: { onIn: (s: Session) => void }) {
       <form className="adm-gate__card" onSubmit={submit}>
         <div className="adm-gate__brand"><HutMark size={44} /><div><b>HUTline</b><span>Admin</span></div></div>
         <h1>Sign in</h1>
-        <Field label="Your name" hint="Optional. It is shown next to the changes you make.">{(p) => <input {...p} autoComplete="name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        <Field label="Password">{(p) => <div className="adm-pw"><input {...p} type={show ? 'text' : 'password'} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /><button type="button" className="adm-pw__eye" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}><Icon name="eye" size={20} /></button></div>}</Field>
+        <Field label="Your name" icon="user" hint="Optional. It is shown next to the changes you make.">{(p) => <input {...p} autoComplete="name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label="Password" icon="lock">{(p) => <div className="adm-pw"><input {...p} type={show ? 'text' : 'password'} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /><button type="button" className="adm-pw__eye" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}><Icon name="eye" size={20} /></button></div>}</Field>
         <Btn variant="primary" type="submit">Sign in</Btn>
         <a className="adm-btn adm-btn--quiet adm-gate__back" href="/?view=device"><Icon name="globe" size={18} />Open the resident app</a>
       </form>
