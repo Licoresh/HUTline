@@ -540,3 +540,12 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
   .adm-card__head .adm-more { font-size: 0.875rem; gap: 2px; }
   .adm-card__head { border-bottom: 1px solid var(--c-line-strong) !important; }
 }
+
+/* phones: icon and title share a row; the description gets the full width underneath */
+@media (max-width: 767px) {
+  .adm-pagehead__lead { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 8px; }
+  .adm-pagehead__lead > div { display: contents; }
+  .adm-pagehead__lead h1 { grid-column: 2; margin: 0; }
+  .adm-pagehead__lead p { grid-column: 1 / -1; margin: 0; font-size: 0.875rem; line-height: 1.45; }
+  .adm-pagehead__lead .adm-tile { grid-row: 1; }
+}
