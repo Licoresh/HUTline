@@ -457,3 +457,35 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 /* password field with a show/hide button */
 .adm-pw { position: relative; } .adm-pw input { padding-right: 52px !important; }
 .adm-pw__eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: var(--r-m); display: grid; place-items: center; color: var(--c-text-2); } .adm-pw__eye:hover { background: var(--c-aqua-100); } .adm-pw__eye[aria-pressed='true'] { color: var(--c-teal-700); background: var(--c-aqua-100); }
+
+/* clear separators in every group of buttons */
+/* tabs: a thin divider between neighbours (not next to the filled one), and a rule between rows when they wrap into a grid */
+.adm-tabs button { position: relative; }
+.adm-tabs button + button::before { content: ''; position: absolute; left: -2px; top: 22%; bottom: 22%; width: 1px; background: var(--c-line-strong); }
+.adm-tabs button[aria-pressed='true']::before, .adm-tabs button[aria-pressed='true'] + button::before { display: none; }
+@media (max-width: 1099px) {
+  .adm-tabs { gap: 0; }
+  .adm-tabs:has(> :nth-child(6)) button:nth-child(n+4)::after { content: ''; position: absolute; left: 10%; right: 10%; top: -1px; height: 1px; background: var(--c-line-strong); }
+  .adm-tabs:has(> :nth-child(6)) button[aria-pressed='true']::after, .adm-tabs:has(> :nth-child(6)) button:nth-child(n+4):nth-child(-n+6)[aria-pressed='true']::after { display: none; }
+  .adm-tabs:has(> :nth-child(6)) button:nth-child(-n+3):has(+ *)::after { display: none; }
+}
+@media (max-width: 767px) { .adm-tabs:has(> :nth-child(6)) button:nth-child(3n+1)::before { display: none; } }
+/* settings menu: dividers between the sections */
+.adm-snav__item + .adm-snav__item { border-top: 1px solid var(--c-line); border-radius: 0; }
+.adm-snav__item[aria-current='page'] { border-radius: var(--r-m); border-top-color: transparent; } .adm-snav__item[aria-current='page'] + .adm-snav__item { border-top-color: transparent; }
+@media (max-width: 1023px) { .adm-snav__item + .adm-snav__item { border-top: 0; border-left: 1px solid var(--c-line); } .adm-snav__item[aria-current='page'], .adm-snav__item[aria-current='page'] + .adm-snav__item { border-left-color: transparent; } }
+@media (max-width: 767px) { .adm-snav__item + .adm-snav__item { border-left: 0; border-top: 0; } .adm-snav__item:nth-child(n+4) { border-top: 1px solid var(--c-line); } .adm-snav__item:nth-child(n+4)[aria-current='page'] { border-top-color: transparent; } .adm-snav__item:not(:nth-child(3)):not(:first-child):nth-child(-n+3) { border-left: 1px solid var(--c-line); } .adm-snav__item:nth-child(5) { border-left: 1px solid var(--c-line); } .adm-snav__item[aria-current='page'], .adm-snav__item[aria-current='page'] + .adm-snav__item { border-left-color: transparent; } }
+/* a rule above every row of action buttons inside a card or drawer */
+.adm-acts--wrap { border-top: 1px solid var(--c-line-strong); padding-top: 14px; margin-top: 4px; }
+.adm-sset .adm-srow__ctl { padding-left: 24px; border-left: 1px solid var(--c-line); align-self: stretch; }
+@media (max-width: 767px) { .adm-sset .adm-srow__ctl { padding-left: 0; border-left: 0; } }
+
+/* tabs in grid form (below 1100 px): a clean hairline grid, every cell divided from its neighbours */
+@media (max-width: 1099px) {
+  .adm-tabs { gap: 1px; padding: 1px; background: var(--c-line-strong); border-radius: var(--r-m); overflow: hidden; box-shadow: none; }
+  .adm-tabs button { background: var(--c-surface); border-radius: 0; min-height: 54px; }
+  .adm-tabs button[aria-pressed='true'] { background: var(--c-grad); }
+  .adm-tabs button::before, .adm-tabs button::after { display: none !important; }
+}
+/* wider phones and small tablets: the card link stays on the heading's line, aligned to the right */
+@media (min-width: 481px) and (max-width: 767px) { .adm-card__head { flex-wrap: nowrap; } .adm-card__head h2 { flex: 1 1 auto; } .adm-card__head .adm-more { margin-left: 0; } }
