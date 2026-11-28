@@ -595,3 +595,4 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 .adm .adm-rcard__acts .adm-acts .adm-btn:hover, .adm .adm-rcard__acts .adm-acts .adm-btn:active,
 .adm .adm-panel__foot .adm-btn--secondary:hover, .adm .adm-panel__foot .adm-btn--secondary:active,
 .adm .adm-chip:hover:not(.is-on), .adm .adm-areaopt:hover:not(.is-on) { background: color-mix(in srgb, var(--c-teal-600) 14%, var(--c-surface)); }
+.adm-areasearch { width: 100%; min-height: 44px; }

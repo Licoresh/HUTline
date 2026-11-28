@@ -389,6 +389,7 @@ function NoticeForm({ initial, who, onClose, onSaved }: { initial: Announcement 
   const [restore, setRestore] = useState(toLocal(initial?.restoreBy))
   const [errs, setErrs] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const [bq, setBq] = useState('')
   const sorted = useMemo(() => [...BARANGAYS].sort((a, b) => a.name.localeCompare(b.name)), [])
 
   const submit = (e: FormEvent) => {
@@ -427,9 +428,11 @@ function NoticeForm({ initial, who, onClose, onSaved }: { initial: Announcement 
           <label className={`adm-areaopt${city ? ' is-on' : ''}`}><input type="checkbox" checked={city} onChange={(e) => setCity(e.target.checked)} /><span className="adm-areaopt__box" aria-hidden="true"><Icon name="check" size={14} /></span><span><b>Whole city</b><small>Every barangay sees this notice</small></span></label>
           {!city && (
             <>
+              <input className="adm-areasearch" type="search" value={bq} onChange={(e) => setBq(e.target.value)} placeholder="Search barangay" aria-label="Search barangay" />
               <div className="adm-chips" role="group" aria-label="Barangays">
-                {sorted.map((b) => { const on = areas.includes(b.psgc); return <label key={b.psgc} className={`adm-chip${on ? ' is-on' : ''}`}><input type="checkbox" checked={on} onChange={() => setAreas(on ? areas.filter((x) => x !== b.psgc) : [...areas, b.psgc])} />{b.name}</label> })}
+                {sorted.filter((b) => b.name.toLowerCase().includes(bq.trim().toLowerCase())).map((b) => { const on = areas.includes(b.psgc); return <label key={b.psgc} className={`adm-chip${on ? ' is-on' : ''}`}><input type="checkbox" checked={on} onChange={() => setAreas(on ? areas.filter((x) => x !== b.psgc) : [...areas, b.psgc])} />{b.name}</label> })}
               </div>
+              {bq && !sorted.some((b) => b.name.toLowerCase().includes(bq.trim().toLowerCase())) && <p className="adm-field__hint">No barangay matches “{bq}”.</p>}
               <p className={errs.areas ? 'adm-field__err' : 'adm-field__hint'} role={errs.areas ? 'alert' : undefined}>{errs.areas ?? `${areas.length} chosen. Tap a barangay to add or remove it.`}</p>
             </>
           )}
