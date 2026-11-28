@@ -489,3 +489,54 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
 }
 /* wider phones and small tablets: the card link stays on the heading's line, aligned to the right */
 @media (min-width: 481px) and (max-width: 767px) { .adm-card__head { flex-wrap: nowrap; } .adm-card__head h2 { flex: 1 1 auto; } .adm-card__head .adm-more { margin-left: 0; } }
+
+/* settings menu on tablets and phones: the same hairline grid as the tabs, icon over label, the open section tinted */
+@media (max-width: 1023px) {
+  .adm-snav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; padding: 1px; background: var(--c-line-strong); border: 0; border-radius: var(--r-m); overflow: hidden; box-shadow: none; backdrop-filter: none; }
+  .adm-snav .adm-snav__item { grid-column: auto; flex-direction: column; justify-content: center; gap: 6px; min-height: 80px; padding: 10px 6px; text-align: center; background: var(--c-surface); border: 0 !important; border-radius: 0 !important; box-shadow: none; }
+  .adm-snav .adm-snav__item b { font-size: var(--fs-secondary); } .adm-snav .adm-snav__item small { display: none; }
+  .adm-snav .adm-snav__item[aria-current='page'] { background: var(--c-aqua-100); box-shadow: inset 0 -3px 0 var(--c-teal-600); }
+}
+@media (max-width: 767px) {
+  .adm-snav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .adm-snav .adm-snav__item { grid-column: span 2; } .adm-snav .adm-snav__item:nth-child(n+4) { grid-column: span 3; }
+}
+.adm-snav .adm-snav__item[aria-current='page'] { background: color-mix(in srgb, var(--c-teal-600) 14%, var(--c-surface)); }
+/* setting rows: no floating divider beside the control, the row rules are enough */
+.adm-sset .adm-srow__ctl { padding-left: 0; border-left: 0; align-self: center; }
+
+/* ONE joined-button style for every group of buttons: the same hairline cells as the tabs and the settings menu */
+.adm-panel__foot, .adm-form__acts, .adm-acts--wrap { gap: 0; }
+.adm-panel__foot .adm-btn, .adm-form__acts .adm-btn, .adm-acts--wrap .adm-btn { border-radius: 0; box-shadow: inset 0 0 0 1px var(--c-line-strong); background-clip: padding-box; }
+.adm-panel__foot .adm-btn:first-child, .adm-form__acts .adm-btn:first-child, .adm-acts--wrap .adm-btn:first-child { border-radius: var(--r-m) 0 0 var(--r-m); }
+.adm-panel__foot .adm-btn:last-child, .adm-form__acts .adm-btn:last-child, .adm-acts--wrap .adm-btn:last-child { border-radius: 0 var(--r-m) var(--r-m) 0; }
+.adm-panel__foot .adm-btn:only-child, .adm-form__acts .adm-btn:only-child, .adm-acts--wrap .adm-btn:only-child { border-radius: var(--r-m); }
+.adm-panel__foot .adm-btn + .adm-btn, .adm-form__acts .adm-btn + .adm-btn, .adm-acts--wrap .adm-btn + .adm-btn { margin-left: -1px; }
+.adm-panel__foot .adm-btn--quiet, .adm-form__acts .adm-btn--quiet { background: var(--c-surface); }
+.adm-panel__foot .adm-btn--primary, .adm-form__acts .adm-btn--primary { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25); }
+.adm-acts--wrap .adm-btn--secondary { background: var(--c-surface); }
+/* icon and text actions on cards and in tables: hairline cells inside one bordered group */
+.adm-acts { gap: 1px; background: var(--c-line-strong); border: 1px solid var(--c-line-strong); border-radius: var(--r-m); overflow: hidden; }
+.adm-acts .adm-iconbtn, .adm-acts .adm-btn { background: var(--c-surface); border-radius: 0; border: 0 !important; box-shadow: none; margin: 0; }
+.adm-acts .adm-iconbtn:hover, .adm-acts .adm-btn:hover { background: var(--c-aqua-100); }
+.adm-acts--wrap { background: none; border: 0; border-radius: 0; overflow: visible; gap: 0; }
+.adm-rcard__acts { border-top: 0; padding-top: 0; margin-top: 10px; } .adm-rcard__acts .adm-acts { border-radius: var(--r-m); }
+
+/* compact joined buttons: not too big */
+.adm-acts .adm-btn, .adm-acts .adm-iconbtn { min-height: 38px; padding-block: 0; font-size: 0.9375rem; }
+.adm-acts .adm-iconbtn { min-width: 40px; }
+.adm-panel__foot .adm-btn, .adm-form__acts .adm-btn, .adm-acts--wrap .adm-btn { min-height: 42px; font-size: 0.9375rem; }
+@media (max-width: 767px) { .adm-rcard__acts { margin-top: 8px; } }
+
+/* card heading: the link sits on the right of the title, with a clear line under the heading */
+.adm-card__head { padding-bottom: 12px; border-bottom: 1px solid var(--c-line-strong); margin-bottom: 4px; }
+@media (max-width: 767px) {
+  .adm-card__head { flex-wrap: nowrap; align-items: center; row-gap: 0; }
+  .adm-card__head h2 { flex: 1 1 auto; min-width: 0; }
+  .adm-card__head .adm-more { margin-left: auto; flex: none; white-space: nowrap; }
+}
+@media (max-width: 767px) {
+  .adm-card__head h2 { font-size: 1.0625rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .adm-card__head .adm-more { font-size: 0.875rem; gap: 2px; }
+  .adm-card__head { border-bottom: 1px solid var(--c-line-strong) !important; }
+}
