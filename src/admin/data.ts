@@ -34,14 +34,12 @@ function log(s: AdminState, who: string, action: string, target: string): AdminS
 
 /* ---------- access (prototype) ---------- */
 export interface Session { name: string; at: string }
-/** HUTline has no account server, so access is a code from VITE_ADMIN_ACCESS_CODE. Replace with real authorization before launch. */
-const ACCESS_CODE: string = (import.meta.env.VITE_ADMIN_ACCESS_CODE as string | undefined) ?? 'hutline-admin'
+/** This is a prototype: there is no account server, so anyone can sign in. Replace with real server-side accounts and roles before launch. */
 export function currentSession(): Session | null {
   try { const raw = sessionStorage.getItem(SESSION_KEY); return raw ? (JSON.parse(raw) as Session) : null } catch { return null }
 }
-export function signIn(name: string, code: string): Session | null {
-  if (code.trim() !== ACCESS_CODE) return null
-  const s: Session = { name: name.trim(), at: new Date().toISOString() }
+export function signIn(name: string): Session {
+  const s: Session = { name: name.trim() || 'Admin', at: new Date().toISOString() }
   try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)) } catch { /* private mode: session lives only in memory */ }
   saveAdmin(log(loadAdmin(), s.name, 'Signed in', 'Admin site'))
   return s

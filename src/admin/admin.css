@@ -453,3 +453,7 @@ a.adm-rcard:hover { border-color: var(--c-teal-600); }
   .adm-pager > div { display: grid; grid-template-columns: 1fr auto 1fr; width: 100%; }
   .adm-pager > div > .adm-btn { min-width: 0; padding: 0 var(--s-2); } .adm-pager > div > .adm-pager__at { padding: 0 var(--s-3); white-space: nowrap; display: grid; place-items: center; }
 }
+
+/* password field with a show/hide button */
+.adm-pw { position: relative; } .adm-pw input { padding-right: 52px !important; }
+.adm-pw__eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: var(--r-m); display: grid; place-items: center; color: var(--c-text-2); } .adm-pw__eye:hover { background: var(--c-aqua-100); } .adm-pw__eye[aria-pressed='true'] { color: var(--c-teal-700); background: var(--c-aqua-100); }

@@ -620,7 +620,7 @@ export function Settings({ section, session, rail, onRail, onSession, onSignOut 
           </section>
           <section className="adm-sset">
             <header><h2>Session</h2><p>You are signed in on this browser only.</p></header>
-            <SettingRow title="Sign out" desc="Ends this session. You will need the access code to come back."><Btn variant="secondary" icon="logout" onClick={onSignOut}>Sign out</Btn></SettingRow>
+            <SettingRow title="Sign out" desc="Ends this session. You can sign straight back in."><Btn variant="secondary" icon="logout" onClick={onSignOut}>Sign out</Btn></SettingRow>
           </section>
         </>
       )
@@ -661,11 +661,11 @@ export function Settings({ section, session, rail, onRail, onSession, onSignOut 
       )
       case 'access': return (
         <section className="adm-sset">
-          <header><h2>How access works</h2><p>This is a prototype sign-in, so here is what it does and does not do.</p></header>
-          <SettingRow title="Access code" desc="Signing in needs the admin access code, which is set when the site is built (VITE_ADMIN_ACCESS_CODE). It is not shown here."><Badge tone="ok" icon="lock">Required</Badge></SettingRow>
+          <header><h2>How access works</h2><p>What the sign-in does today.</p></header>
+          <SettingRow title="Sign-in" desc="This is a prototype, so any name and any password signs you in. A sample password is filled in for you."><Badge tone="warn" icon="alert">Open</Badge></SettingRow>
           <SettingRow title="Session" desc="Your session lasts until you sign out or close this tab. Nothing is remembered on the device afterwards."><Badge tone="info" icon="clock">This tab</Badge></SettingRow>
           <SettingRow title="Roles" desc="Everyone who signs in has full access. There are no separate roles yet."><Badge tone="none" icon="user">One role</Badge></SettingRow>
-          <p className="adm-note"><Icon name="alert" size={16} />The access code is checked in the browser, so it keeps casual visitors out but is not real security. Before launch, replace it with server-side accounts and roles.</p>
+          <p className="adm-note"><Icon name="alert" size={16} />Before launch, replace this with real server-side accounts, roles and a password, so only HUTline staff can reach the admin site.</p>
         </section>
       )
       default: return (

@@ -39,30 +39,23 @@ export default function AdminApp() {
   return <ToastHost><Shell session={session} onSession={setSession} onSignOut={() => { signOut(session.name); setSession(null); history.replaceState({}, '', '/admin') }} /></ToastHost>
 }
 
+/** Shown and filled in on the sign-in screen so a prototype visitor can see what to type. It is not checked. */
+const SAMPLE_PASSWORD = 'hutline123'
+
 function Gate({ onIn }: { onIn: (s: Session) => void }) {
   const [name, setName] = useState('')
-  const [code, setCode] = useState('')
-  const [err, setErr] = useState<{ name?: string; code?: string }>({})
-  const [busy, setBusy] = useState(false)
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const x: typeof err = {}
-    if (name.trim().length < 2) x.name = 'Enter your name so changes show who made them.'
-    if (!code.trim()) x.code = 'Enter the admin access code.'
-    setErr(x)
-    if (x.name || x.code) return
-    setBusy(true)
-    const s = signIn(name, code)
-    if (s) onIn(s); else { setErr({ code: 'That access code is not correct.' }); setBusy(false) }
-  }
+  const [pw, setPw] = useState(SAMPLE_PASSWORD)
+  const [show, setShow] = useState(false)
+  // A prototype: any name and any password (or none) signs you in. The sample password is filled in for you.
+  const submit = (e: FormEvent) => { e.preventDefault(); onIn(signIn(name)) }
   return (
     <div className="adm adm-gate">
-      <form className="adm-gate__card" onSubmit={submit} noValidate>
+      <form className="adm-gate__card" onSubmit={submit}>
         <div className="adm-gate__brand"><HutMark size={44} /><div><b>HUTline</b><span>Admin</span></div></div>
         <h1>Sign in</h1>
-        <Field label="Your name" error={err.name}>{(p) => <input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        <Field label="Admin access code" error={err.code}>{(p) => <input {...p} type="password" autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} />}</Field>
-        <Btn variant="primary" type="submit" busy={busy}>Sign in</Btn>
+        <Field label="Your name" hint="Optional. It is shown next to the changes you make.">{(p) => <input {...p} autoComplete="name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label="Password" hint={`Sample password: ${SAMPLE_PASSWORD}. Any password works in this prototype.`}>{(p) => <div className="adm-pw"><input {...p} type={show ? 'text' : 'password'} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /><button type="button" className="adm-pw__eye" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}><Icon name="eye" size={20} /></button></div>}</Field>
+        <Btn variant="primary" type="submit">Sign in</Btn>
         <a className="adm-btn adm-btn--quiet adm-gate__back" href="/?view=device"><Icon name="globe" size={18} />Open the resident app</a>
       </form>
     </div>

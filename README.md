@@ -46,5 +46,5 @@ Open `/admin` (the "Open admin" button in the preview bar links to it). Light mo
 - Pages: Dashboard (counts from the reports and notices), Reports (search, filters, sort, detail, status updates with a timeline note), Notices (publish, edit, end, delete), Activity (what was changed here), Settings (session, CSV export, reset).
 - Layouts: sidebar on desktop, icon rail on tablet, top bar and bottom tabs on phones.
 - Data: there is no server yet. The admin site reads and writes the same browser storage the resident app uses (`hutline.v1` for reports, `hutline.admin.v1` for notices and admin changes). A status change here is what the resident sees on their next load; a notice published here shows in the resident app after a reload.
-- Access: a prototype gate. Set `VITE_ADMIN_ACCESS_CODE` (default `hutline-admin`). This is not real authorization: anything in the browser can be read or changed by the person using it, so replace it with server-side admin roles before launch.
+- Access: a prototype. The sign-in screen lets anyone in (the name is optional and a sample password, `hutline123`, is filled in; any password works), because there is no account server yet. Replace it with real server-side admin accounts and roles before launch.
 - The resident app link in the admin opens `/?view=device`, which always shows the phone and tablet preview.
