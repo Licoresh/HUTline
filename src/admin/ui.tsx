@@ -67,7 +67,7 @@ export function Panel({ title, kind = 'drawer', onClose, children, footer }: { t
 /** Confirmation before something that cannot be undone. */
 export function Confirm({ title, body, confirm, danger, busy, onConfirm, onClose }: { title: string; body: ReactNode; confirm: string; danger?: boolean; busy?: boolean; onConfirm: () => void; onClose: () => void }) {
   return (
-    <Panel kind="dialog" title={title} onClose={onClose} footer={<><Btn variant="quiet" onClick={onClose}>Cancel</Btn><Btn variant={danger ? 'danger' : 'primary'} busy={busy} onClick={onConfirm}>{confirm}</Btn></>}>
+    <Panel kind="dialog" title={title} onClose={onClose} footer={<><Btn variant="secondary" onClick={onClose}>Cancel</Btn><Btn variant={danger ? 'danger' : 'primary'} busy={busy} onClick={onConfirm}>{confirm}</Btn></>}>
       <div className="adm-prose">{body}</div>
     </Panel>
   )

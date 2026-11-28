@@ -416,7 +416,7 @@ function NoticeForm({ initial, who, onClose, onSaved }: { initial: Announcement 
   }
 
   return (
-    <Panel title={initial ? 'Edit notice' : 'New notice'} onClose={onClose} footer={<><Btn variant="quiet" onClick={onClose}>Cancel</Btn><Btn variant="primary" busy={busy} type="submit" form="notice-form">{initial ? 'Save changes' : 'Publish notice'}</Btn></>}>
+    <Panel title={initial ? 'Edit notice' : 'New notice'} onClose={onClose} footer={<><Btn variant="secondary" onClick={onClose}>Cancel</Btn><Btn variant="primary" busy={busy} type="submit" form="notice-form">{initial ? 'Save changes' : 'Publish notice'}</Btn></>}>
       <form id="notice-form" className="adm-form" onSubmit={submit} noValidate>
         {errs.form && <ErrorBox text={errs.form} />}
         <Field label="Type">{(p) => <select {...p} value={kind} onChange={(e) => setKind(e.target.value as Announcement['kind'])}><option value="interruption">Interruption: supply is cut</option><option value="planned">Planned work</option><option value="info">Information</option></select>}</Field>
@@ -424,9 +424,14 @@ function NoticeForm({ initial, who, onClose, onSaved }: { initial: Announcement 
         <Field label="Details" error={errs.body} hint="Plain words. Only state a restoration time if one is confirmed.">{(p) => <textarea {...p} rows={4} maxLength={600} value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
         <fieldset className="adm-fieldset">
           <legend>Areas covered</legend>
-          <label className="adm-check"><input type="checkbox" checked={city} onChange={(e) => setCity(e.target.checked)} />Whole city</label>
+          <label className={`adm-areaopt${city ? ' is-on' : ''}`}><input type="checkbox" checked={city} onChange={(e) => setCity(e.target.checked)} /><span className="adm-areaopt__box" aria-hidden="true"><Icon name="check" size={14} /></span><span><b>Whole city</b><small>Every barangay sees this notice</small></span></label>
           {!city && (
-            <Field label="Barangays" error={errs.areas} hint="Hold Ctrl or Cmd to choose several.">{(p) => <select {...p} multiple size={7} value={areas} onChange={(e) => setAreas([...e.target.selectedOptions].map((o) => o.value))}>{sorted.map((b) => <option key={b.psgc} value={b.psgc}>{b.name}</option>)}</select>}</Field>
+            <>
+              <div className="adm-chips" role="group" aria-label="Barangays">
+                {sorted.map((b) => { const on = areas.includes(b.psgc); return <label key={b.psgc} className={`adm-chip${on ? ' is-on' : ''}`}><input type="checkbox" checked={on} onChange={() => setAreas(on ? areas.filter((x) => x !== b.psgc) : [...areas, b.psgc])} />{b.name}</label> })}
+              </div>
+              <p className={errs.areas ? 'adm-field__err' : 'adm-field__hint'} role={errs.areas ? 'alert' : undefined}>{errs.areas ?? `${areas.length} chosen. Tap a barangay to add or remove it.`}</p>
+            </>
           )}
         </fieldset>
         <div className="adm-form__row">
